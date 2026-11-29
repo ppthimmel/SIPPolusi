@@ -164,7 +164,11 @@ SURFACE_RESPONSES: dict[int | str, dict[str, Any]] = {
         ("bbox_format", error_example("invalid_request", "bbox tidak valid; gunakan min_lon,min_lat,max_lon,max_lat "
                                       "(WGS 84) dengan min < max.")),
     ),
-    503: _errors("Cache tidak dapat dibaca atau belum memiliki time window complete", *_CACHE_ERRORS),
+    503: _errors("Cache tidak dapat dibaca, belum memiliki time window complete, atau semua slot kueri heatmap "
+                 "sedang dipakai (surface_busy)",
+                 *_CACHE_ERRORS,
+                 ("surface_busy", error_example("cache_unavailable", "Heatmap sedang sibuk; coba lagi sebentar lagi.",
+                                                "surface_busy"))),
     **_GATEWAY_RESPONSES,
 }
 
