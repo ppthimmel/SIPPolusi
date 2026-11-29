@@ -80,7 +80,7 @@ punya time window `complete` (misalnya basis data lokal baru), `/edge-weights` m
 | `POLLUTION_STALE_AFTER_S` | `10800` | Batas umur time window sebelum `data_stale = true` |
 | `POLLUTION_WEIGHTS_WORK_MEM` | `32MB` | `work_mem` khusus kueri EdgeWeight (`SET LOCAL` di transaksi read-only kueri itu); kosong = bawaan server |
 | `POLLUTION_SURFACE_MAX_CONCURRENCY` | `2` | Kueri heatmap (`/v1/exposure-surface`) yang boleh memegang koneksi bersamaan, per instans |
-| `POLLUTION_SURFACE_WAIT_S` | `1.0` | Lama permintaan heatmap menunggu slot sebelum dijawab 503 `surface_busy` |
+| `POLLUTION_SURFACE_WAIT_S` | `1.0` | Lama permintaan heatmap menunggu slot sebelum dijawab 503 `surface_busy`; `0` = tanpa menunggu (slot kosong tetap dipakai) |
 | `POLLUTION_SURFACE_STATEMENT_TIMEOUT_MS` | `6000` | `statement_timeout` khusus kueri heatmap (`SET LOCAL`) |
 
 Variabel koneksi (`DATABASE_URL`, `OSM_STATEMENT_TIMEOUT_MS`, dll.) sama dengan modul `osm`.
@@ -97,7 +97,10 @@ sambil zoom out di Cloud SQL `db-f1-micro` membuat kueri-kueri itu memenuhi pool
 Kini kueri heatmap dibatasi tiga hal:
 
 - **Slot.** Paling banyak `POLLUTION_SURFACE_MAX_CONCURRENCY` kueri heatmap memegang koneksi sekaligus,
-  sehingga rute selalu punya sisa koneksi.
+  sehingga rute selalu punya sisa koneksi. Batas ini per instans: di GCP `cache-api` punya `maxScale` 2,
+  jadi paling banyak 4 koneksi heatmap, dan pool 2 × 10 koneksi dari sekitar 25 yang diizinkan `db-f1-micro`.
+  Slot membatasi koneksi, bukan CPU basis data: pada instans sekecil itu dua agregasi heatmap tetap dapat
+  memperlambat kueri rute.
 - **Tunggu singkat.** Permintaan yang tidak mendapat slot dalam `POLLUTION_SURFACE_WAIT_S` dijawab
   503 `cache_unavailable` dengan `reason: surface_busy` tanpa menyentuh pool. Frontend sudah
   menangani galat heatmap: heatmap sebelumnya tetap tampil dengan tanda redup, dan rute tidak terpengaruh.
