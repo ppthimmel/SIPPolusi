@@ -64,6 +64,7 @@ class SolveContextOut(BaseModel):
     pollution_model_version: str | None
     estimation_sources: dict[str, int] = Field(default_factory=dict)
     downscaling_fallback: list[str] = Field(default_factory=list)
+    pollutant_sources: dict[str, str] = Field(default_factory=dict)
 
 
 class FallbackOut(BaseModel):
@@ -107,7 +108,8 @@ class SolveResultOut(BaseModel):
                 graph_version=c.graph_version, time_window_start=c.time_window_start,
                 data_stale=c.data_stale, missing_edge_count=c.missing_edge_count,
                 pollution_model_version=c.pollution_model_version,
-                estimation_sources=c.estimation_sources, downscaling_fallback=list(c.downscaling_fallback)),
+                estimation_sources=c.estimation_sources, downscaling_fallback=list(c.downscaling_fallback),
+                pollutant_sources=dict(c.pollutant_sources)),
             notes=s.notes,
             fallback=(FallbackOut(from_solver=s.fallback.from_solver, failure_reason=s.fallback.failure_reason,
                                   primary_elapsed_ms=round(s.fallback.primary_elapsed_ms, 1))

@@ -12,7 +12,10 @@ team accepts (``thresholds``; provisional). Beyond the largest calibrated distan
 exp(−(d − d_max) / L): the data say nothing there. No sensor (d infinite) or no estimate gives 0.
 
 The bands never let error fall with distance (calibration pools violators), so c does not rise with distance.
-An unknown source gets the worst calibrated error of its pollutant. The cell score stored on roads is the minimum
+IDW is calibrated per parameter set (``idw_p2_k8``, ``idw_p1_all``): the grid's plain ``idw`` (the fallback) is
+looked up under the fallback's actual power and neighbours, so a fallback configured differently is not scored
+with another estimator's error. A source or IDW configuration without calibration gets the worst calibrated
+error of its pollutant. The cell score stored on roads is the minimum
 over pollutants with an estimate, because the exposure index combines both.
 """
 
@@ -53,6 +56,19 @@ def score_from_error(relative_error, thresholds: dict) -> np.ndarray:
     return np.where(np.isfinite(e), np.interp(e, x, [1.0, 0.7, 0.4, 0.0]), 0.0)
 
 
+def idw_key(power, neighbors) -> str:
+    """Calibration key of an IDW parameter set: ``idw_p2_k8``, ``idw_p1_all`` (neighbours ≤ 0 = every station)."""
+    return f"idw_p{float(power):g}_" + ("all" if int(neighbors) <= 0 else f"k{int(neighbors)}")
+
+
+def calibration_sources(sources, idw_settings: dict | None):
+    """Grid source names → calibration keys; plain ``idw`` becomes the fallback's parameter key."""
+    sources = np.asarray(sources, dtype=object)
+    if idw_settings is None:
+        return sources
+    return np.where(sources == "idw", idw_key(idw_settings["power"], idw_settings["neighbors"]), sources)
+
+
 def expected_error(pollutant: str, source, nearest_station_m, policy: dict | None = None) -> np.ndarray:
     """Held-out RMSE per cell for ``source`` (one name, or one per cell) at distance ``nearest_station_m``."""
     policy = policy or load_policy()
@@ -88,17 +104,19 @@ def estimate_confidence(pollutant: str, source, nearest_station_m, policy: dict 
     return np.clip(np.where(np.isfinite(d), score, 0.0), 0.0, 1.0)
 
 
-def grid_confidence(grid, policy: dict | None = None) -> dict[str, np.ndarray]:
+def grid_confidence(grid, idw_settings: dict, policy: dict | None = None) -> dict[str, np.ndarray]:
     """Per-pollutant scores and the combined cell score (minimum over pollutants with an estimate).
 
     ``grid`` needs ``<pollutant>_ugm3``, ``<pollutant>_source`` and ``<pollutant>_nearest_station_m``
-    (``nearest_station_m`` is used when the per-pollutant column is missing).
+    (``nearest_station_m`` is used when the per-pollutant column is missing). ``idw_settings`` holds the fallback's
+    ``power`` and ``neighbors``.
     """
     policy = policy or load_policy()
     out, parts = {}, []
     for pollutant in POLLUTANTS:
         distance = grid.get(f"{pollutant}_nearest_station_m", grid["nearest_station_m"])
-        score = estimate_confidence(pollutant, grid[f"{pollutant}_source"].to_numpy(), distance.to_numpy(), policy)
+        sources = calibration_sources(grid[f"{pollutant}_source"].to_numpy(), idw_settings)
+        score = estimate_confidence(pollutant, sources, distance.to_numpy(), policy)
         score = np.where(np.isfinite(grid[f"{pollutant}_ugm3"].to_numpy(dtype=float)), score, np.nan)
         out[pollutant] = score
         parts.append(score)

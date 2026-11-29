@@ -11,7 +11,7 @@ from osm.models import Mode, ModeProfile
 from osm.tests.conftest import edge, grid_graph
 from osm.models import BBox, RoadGraph, RoadNode
 from planner.models import ESTIMATE, IMPUTED_MEDIAN
-from planner.weights import attach_edge_weights, downscaling_fallbacks
+from planner.weights import attach_edge_weights, downscaling_fallbacks, pollutant_sources
 
 from .conftest import ORIGIN_LAT, ORIGIN_LON, VERSION, pollution_read, weight
 
@@ -114,3 +114,16 @@ def test_downscaling_fallbacks_lists_pollutants_estimated_without_the_registered
     assert downscaling_fallbacks(edges, {}) == ()  # legacy rows: no per-pollutant metadata
     imputed, _ = attach_edge_weights(sub, pollution_read([weight(99)]), WALK)  # no estimate on the subgraph
     assert downscaling_fallbacks(imputed, meta) == ()
+
+
+def test_pollutant_sources_reports_each_pollutants_method():
+    """Default pair: PM2.5 configured ground-sensor IDW (no fallback_reason) and NO2 registered model."""
+    sub = ten_edge_subgraph()
+    meta = {"pm25": {"source": "idw_p1_all", "model_version": "idw-p1-k0"},
+            "no2": {"source": "idw_xgboost_residual", "model_version": "spatial-downscaling-no2:2"}}
+    edges, _ = attach_edge_weights(sub, pollution_read([weight(i) for i in range(1, 11)]), WALK)
+    assert pollutant_sources(edges, meta) == {"no2": "idw_xgboost_residual", "pm25": "idw_p1_all"}
+    assert downscaling_fallbacks(edges, meta) == ()
+    assert pollutant_sources(edges, {}) == {}
+    imputed, _ = attach_edge_weights(sub, pollution_read([weight(99)]), WALK)
+    assert pollutant_sources(imputed, meta) == {}

@@ -110,3 +110,15 @@ def downscaling_fallbacks(edges: list[PlannedEdge], model_metadata: dict) -> tup
     if not any(e.weight_source == ESTIMATE for e in edges):
         return ()
     return tuple(sorted(p for p, m in model_metadata.items() if isinstance(m, dict) and m.get("fallback_reason")))
+
+
+def pollutant_sources(edges: list[PlannedEdge], model_metadata: dict) -> dict[str, str]:
+    """Estimation method of each pollutant in the window (model_metadata[pollutant].source), e.g.
+    pm25 → idw_p1_all (ground-sensor interpolation, the configured method) and no2 → idw_xgboost_residual.
+
+    The combined estimation_source of a window with one IDW and one model pollutant is "hybrid", which alone
+    cannot tell which pollutant used ground sensors only. Empty without estimates or for legacy rows."""
+    if not any(e.weight_source == ESTIMATE for e in edges):
+        return {}
+    return {p: m["source"] for p, m in sorted(model_metadata.items())
+            if p in ("pm25", "no2") and isinstance(m, dict) and isinstance(m.get("source"), str)}

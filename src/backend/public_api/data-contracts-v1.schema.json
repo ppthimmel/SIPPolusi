@@ -447,11 +447,26 @@
           },
           "title": "Fallback Pollutants",
           "type": "array"
+        },
+        "pollutant_sources": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Metode estimasi per polutan. idw, idw_p1_all, idw_p2_k8 (idw_p<power>_<k|all>) = interpolasi sensor darat saja; lainnya (idw_xgboost_residual, lightgbm, xgboost, idw_stgnn_residual) = model downscaling. Kosong bila cache tidak mencatatnya. Metode IDW tanpa fallback_reason adalah metode yang dikonfigurasi, bukan fallback",
+          "propertyNames": {
+            "enum": [
+              "pm25",
+              "no2"
+            ]
+          },
+          "title": "Pollutant Sources",
+          "type": "object"
         }
       },
       "required": [
         "source",
-        "fallback_pollutants"
+        "fallback_pollutants",
+        "pollutant_sources"
       ],
       "title": "Estimation",
       "type": "object"
@@ -1709,6 +1724,14 @@
           },
           "title": "Downscaling Fallback",
           "type": "array"
+        },
+        "pollutant_sources": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Metode estimasi per polutan (model_metadata[polutan].source)",
+          "title": "Pollutant Sources",
+          "type": "object"
         }
       },
       "required": [

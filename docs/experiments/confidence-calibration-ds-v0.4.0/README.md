@@ -10,7 +10,7 @@ estimate. This folder holds the held-out error table it reads (`src/data_worker/
 - **Distance:** distance to the nearest station with a label that hour, outside the hidden group. The Worker records
   the same distance per pollutant as `<pollutant>_nearest_station_m`.
 - **Sources:**
-  - `idw`: IDW p=2 k=8 (the fallback).
+  - `idw_p2_k8`: IDW p=2 k=8 (the fallback with its default settings). The grid labels the fallback plain `idw`; the Worker looks it up under the fallback's actual power and neighbours, so a fallback configured differently (say p=3 k=4) has no calibration and gets the worst error of its pollutant.
   - `idw_p1_all`: IDW p=1 over every station (PM2.5 production).
   - NO₂ learned models: the repository-code CPU LOSO predictions from `../model-comparison-ds-v0.4.0/no2_loso_investigation/controlled.py`, 5 seeds pooled. `XGBoost + IDW corr` maps to `idw_xgboost_residual`, `LightGBM` to `lightgbm`.
 - **Bands:** start at 0 / 1 / 2 / 3 / 5 km.
@@ -32,12 +32,12 @@ recomputed.
 |---|---|---|---|---|---|
 | PM2.5 | `idw_p1_all` (production) | 0–1 km | 22.58 | 0.65 | 0.45 |
 | PM2.5 | `idw_p1_all` (production) | ≥ 1 km | 22.61 | 0.65 | 0.45 |
-| PM2.5 | `idw` (fallback) | 0–1 km | 23.23 | 0.67 | 0.44 |
-| PM2.5 | `idw` (fallback) | 1–3 km | 24.26 | 0.69 | 0.41 |
-| PM2.5 | `idw` (fallback) | ≥ 3 km | 26.42 | 0.76 | 0.37 |
+| PM2.5 | `idw_p2_k8` (fallback) | 0–1 km | 23.23 | 0.67 | 0.44 |
+| PM2.5 | `idw_p2_k8` (fallback) | 1–3 km | 24.26 | 0.69 | 0.41 |
+| PM2.5 | `idw_p2_k8` (fallback) | ≥ 3 km | 26.42 | 0.76 | 0.37 |
 | NO₂ | `idw_xgboost_residual` (production) | all | 35.77 | 0.62 | 0.48 |
 | NO₂ | `lightgbm` | all | 36.14 | 0.63 | 0.47 |
-| NO₂ | `idw` (fallback) | all | 49.28 | 0.86 | 0.31 |
+| NO₂ | `idw_p2_k8` (fallback) | all | 49.28 | 0.86 | 0.31 |
 
 Mean observed concentration: PM2.5 34.93 µg/m³, NO₂ 57.55 µg/m³.
 

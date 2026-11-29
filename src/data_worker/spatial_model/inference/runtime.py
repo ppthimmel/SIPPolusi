@@ -25,7 +25,8 @@ def idw_source(power, neighbors, settings):
     """Grid source name of an in-Worker IDW; the fallback configuration keeps the plain name ``idw``."""
     if float(power) == float(settings["power"]) and int(neighbors) == int(settings["neighbors"]):
         return "idw"
-    return f"idw_p{float(power):g}_" + ("all" if int(neighbors) <= 0 else f"k{int(neighbors)}")
+    from .confidence import idw_key
+    return idw_key(power, neighbors)
 
 
 def is_idw_source(source):

@@ -47,7 +47,8 @@ alasan fallback, dan sumber yang digunakan ruas. Konsentrasi tidak tersedia teta
 nilai kosong tidak boleh diubah menjadi nol.
 
 Confidence (revisi 29 November 2026) mengikuti **besar galat yang diharapkan, bukan metode**. Untuk tiap
-polutan, sumber estimasi (`idw`, `idw_p1_all`, `idw_xgboost_residual`, `lightgbm`, …) dan pita jarak ke
+polutan, sumber estimasi (`idw_p2_k8`, `idw_p1_all`, `idw_xgboost_residual`, `lightgbm`, …; fallback `idw`
+dicari dengan power dan neighbors aktualnya, konfigurasi tanpa kalibrasi dianggap tak dikenal) dan pita jarak ke
 sensor terdekat polutan itu, RMSE LOSO ds-v0.4.0 dibagi rerata observasi menjadi galat relatif `e`, lalu
 `c = interp(e, [0, high_max, low_min, zero_at], [1; 0,7; 0,4; 0])`. Batas kategori (rendah < 0,4 ≤ sedang
 < 0,7 ≤ tinggi) jatuh tepat pada ambang galat relatif yang diterima tim. Ambang saat ini **provisional**
@@ -59,7 +60,9 @@ digabung), jadi confidence tidak naik terhadap jarak; di luar jarak terkalibrasi
 `exp(−(d − d_max)/3000)`. Skor sel adalah minimum dari kedua polutan yang punya estimasi, lalu
 diagregasi berbobot panjang ke ruas. Nilai ini indikator galat rata-rata, bukan probabilitas kebenaran.
 Antarmuka pengguna harus menjelaskan sifat estimasi dan kategori confidence; tidak boleh menyebut adanya
-penalti AOD.
+penalti AOD. Respons rute membawa `estimation.pollutant_sources` (metode per polutan) agar antarmuka dapat
+menyebut bahwa PM2.5 berasal dari interpolasi sensor darat saja meskipun sumber gabungannya `hybrid`. Dokumen
+Desain Word (Tabel 3.8, UT-SDM-06) sudah diperbarui sesuai kebijakan ini.
 Verifikasi tampilan frontend berada di ruang lingkup frontend, bukan bukti penyelesaian TI-AI-05.
 
 ## Agregasi dan penelusuran wajib

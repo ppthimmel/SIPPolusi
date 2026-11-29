@@ -25,7 +25,7 @@ from pollution.repository import PollutionRepository
 from .models import SnappedPoint, SolverInput, SourceMetadata
 from .schemas import RouteRequestIn
 from .validation import validate_route_request
-from .weights import attach_edge_weights, count_sources, downscaling_fallbacks
+from .weights import attach_edge_weights, count_sources, downscaling_fallbacks, pollutant_sources
 
 
 async def build_solver_input(
@@ -76,6 +76,7 @@ async def build_solver_input(
             background_sources=background,
             rejected_graph_rows=dict(subgraph.rejected),
             downscaling_fallback=downscaling_fallbacks(edges, provenance),
+            pollutant_sources=pollutant_sources(edges, provenance),
         ),
         nodes={node_id: node.point for node_id, node in subgraph.nodes.items()},
         edges=edges,

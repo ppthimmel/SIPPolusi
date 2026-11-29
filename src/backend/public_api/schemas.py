@@ -103,6 +103,10 @@ class Estimation(BaseModel):
         "downscaling ikut dipakai; mixed = ruas berbeda sumber; null = tidak tercatat di cache"))
     fallback_pollutants: list[Literal["pm25", "no2"]] = Field(description=(
         "Polutan yang estimasinya berasal dari fallback IDW karena model downscaling terdaftar tidak dapat dipakai"))
+    pollutant_sources: dict[Literal["pm25", "no2"], str] = Field(description=(
+        "Metode estimasi per polutan. idw, idw_p1_all, idw_p2_k8 (idw_p<power>_<k|all>) = interpolasi sensor darat "
+        "saja; lainnya (idw_xgboost_residual, lightgbm, xgboost, idw_stgnn_residual) = model downscaling. Kosong bila "
+        "cache tidak mencatatnya. Metode IDW tanpa fallback_reason adalah metode yang dikonfigurasi, bukan fallback"))
 
 
 class ComparisonSummary(BaseModel):

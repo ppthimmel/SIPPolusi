@@ -87,7 +87,9 @@ def test_ut_sdm_07e_ruas_di_luar_grid_tanpa_estimasi():
 
 
 # UT-SDM-06 -----------------------------------------------------------------
-SOURCES = {"pm25": ("idw", "idw_p1_all", "idw_stgnn_residual"), "no2": ("idw", "idw_xgboost_residual", "lightgbm")}
+SOURCES = {"pm25": ("idw_p2_k8", "idw_p1_all", "idw_stgnn_residual"),
+           "no2": ("idw_p2_k8", "idw_xgboost_residual", "lightgbm")}
+DEFAULT_IDW = {"power": 2.0, "neighbors": 8}
 
 
 def test_ut_sdm_06a_rentang_dan_monoton_terhadap_jarak():
@@ -103,14 +105,14 @@ def test_ut_sdm_06a_rentang_dan_monoton_terhadap_jarak():
 def test_ut_sdm_06b_confidence_mengikuti_galat_bukan_metode():
     # NO2: IDW galatnya lebih besar daripada XGBoost + IDW corr, jadi skornya lebih rendah.
     d = [2000.0]
-    assert estimate_confidence("no2", "idw", d)[0] < estimate_confidence("no2", "idw_xgboost_residual", d)[0]
+    assert estimate_confidence("no2", "idw_p2_k8", d)[0] < estimate_confidence("no2", "idw_xgboost_residual", d)[0]
     # PM2.5: IDW p=1 all tidak dibatasi 0,39; skornya tepat skor galat LOSO-nya (ambang apa pun yang dipilih tim).
     policy = load_policy()
     item = policy["pollutants"]["pm25"]
     rmse = item["sources"]["idw_p1_all"][0]["rmse"]
     expected = score_from_error(rmse / item["mean_observed"], policy["thresholds"])
     assert estimate_confidence("pm25", "idw_p1_all", [500.0])[0] == pytest.approx(float(expected))
-    assert estimate_confidence("pm25", "idw_p1_all", [500.0])[0] >= estimate_confidence("pm25", "idw", [500.0])[0]
+    assert estimate_confidence("pm25", "idw_p1_all", [500.0])[0] >= estimate_confidence("pm25", "idw_p2_k8", [500.0])[0]
 
 
 def test_ut_sdm_06c_batas_kategori_tepat_pada_ambang():
@@ -124,17 +126,31 @@ def test_ut_sdm_06d_tanpa_sensor_nol_dan_sumber_tak_dikenal_terburuk():
     worst = min(estimate_confidence("no2", s, [1000.0])[0] for s in SOURCES["no2"])
     assert estimate_confidence("no2", "lidar", [1000.0])[0] == pytest.approx(worst)
     with pytest.raises(ValueError):
-        estimate_confidence("so2", "idw", [0.0])
+        estimate_confidence("so2", "idw_p2_k8", [0.0])
 
 
 def test_ut_sdm_06e_skor_sel_minimum_antarpolutan():
     grid = pd.DataFrame(dict(pm25_ugm3=[10.0, 10.0, np.nan], no2_ugm3=[20.0, np.nan, np.nan],
                              pm25_source="idw_p1_all", no2_source="idw",
                              pm25_nearest_station_m=500.0, no2_nearest_station_m=500.0, nearest_station_m=500.0))
-    s = grid_confidence(grid)
+    s = grid_confidence(grid, DEFAULT_IDW)
     assert s["combined"][0] == pytest.approx(min(s["pm25"][0], s["no2"][0]))
     assert s["combined"][1] == pytest.approx(s["pm25"][1])          # NO2 kosong tidak menurunkan skor
     assert s["combined"][2] == 0.0
+
+
+def test_ut_sdm_06f_fallback_idw_dinilai_dengan_kalibrasi_parameternya():
+    grid = pd.DataFrame(dict(pm25_ugm3=[10.0], no2_ugm3=[20.0], pm25_source="idw", no2_source="idw",
+                             pm25_nearest_station_m=500.0, no2_nearest_station_m=500.0, nearest_station_m=500.0))
+    default = grid_confidence(grid, DEFAULT_IDW)
+    assert default["pm25"][0] == pytest.approx(estimate_confidence("pm25", "idw_p2_k8", [500.0])[0])
+    # p=1 seluruh stasiun terkalibrasi tersendiri; p=3 k=4 tidak, jadi diperlakukan sebagai sumber tak dikenal.
+    p1_all = grid_confidence(grid, {"power": 1.0, "neighbors": 0})
+    assert p1_all["pm25"][0] == pytest.approx(estimate_confidence("pm25", "idw_p1_all", [500.0])[0])
+    other = grid_confidence(grid, {"power": 3.0, "neighbors": 4})
+    for pollutant in ("pm25", "no2"):
+        assert other[pollutant][0] == pytest.approx(estimate_confidence(pollutant, "uncalibrated", [500.0])[0])
+    assert other["pm25"][0] < default["pm25"][0]
 
 
 # Fixture inferensi ------------------------------------------------------------
@@ -179,7 +195,7 @@ def test_ut_sdm_01a_c_tanpa_model_jatuh_ke_idw_dan_runsummary_lengkap(tmp_path):
     assert summary.coverage_ratio == pytest.approx(3 / 4)          # satu ruas di luar grid
     dist = summary.confidence_distribution
     # NO2 jatuh ke IDW, jadi skor ruas = skor NO2 IDW (lebih rendah daripada PM2.5 IDW p=1 all).
-    no2_idw = estimate_confidence("no2", "idw", [0.0])[0]
+    no2_idw = estimate_confidence("no2", "idw_p2_k8", [0.0])[0]
     assert dist["n"] == 3 and dist["max"] <= no2_idw + 1e-9
     run_dir = tmp_path / summary.run_id
     for name in ("grid_prediction.parquet", "edge_cell_pieces.parquet", "edge_weights.parquet",

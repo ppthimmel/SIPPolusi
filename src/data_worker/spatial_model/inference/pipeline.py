@@ -120,7 +120,7 @@ def run_downscale_inference(
 
     t = time.perf_counter()
     # Held-out error per pollutant, source and distance band; the road score is the lower of the two.
-    scores = grid_confidence(grid)
+    scores = grid_confidence(grid, settings)
     grid["confidence_score"] = scores["combined"]
     confidence_by_pollutant = {p: confidence_distribution(scores[p]) for p in ("pm25", "no2")}
     timings["grid_s"] = time.perf_counter() - t
