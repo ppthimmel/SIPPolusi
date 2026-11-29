@@ -52,8 +52,9 @@ def run_idw_fallback(
     Pengukuran dengan ``qc`` tidak kosong diabaikan.
 
     Mengembalikan DataFrame satu baris per sel: ``cell_id``, ``x``, ``y``,
-    ``pm25_ugm3``, ``no2_ugm3``, ``exposure_index``, ``nearest_station_m``,
-    dan ``estimation_source`` = "idw". Polutan tanpa pengukuran bernilai
+    ``pm25_ugm3``, ``no2_ugm3``, ``exposure_index``, ``nearest_station_m``
+    (terdekat dari kedua polutan), ``pm25_nearest_station_m``,
+    ``no2_nearest_station_m``, dan ``estimation_source`` = "idw". Polutan tanpa pengukuran bernilai
     kosong. Bila tidak ada pengukuran sama sekali, ``NoGroundTruthError``
     dilempar agar siklus ditandai gagal tanpa menulis time window
     (UT-SDM-08d).
@@ -73,12 +74,14 @@ def run_idw_fallback(
         sub = df[df["pollutant"] == pollutant]
         if sub.empty:
             out[f"{pollutant}_ugm3"] = np.nan
+            out[f"{pollutant}_nearest_station_m"] = np.inf
             concentrations[pollutant] = None
             continue
         sx, sy = to_grid_xy(sub["lon"].to_numpy(), sub["lat"].to_numpy())
         res = idw_interpolate(np.column_stack([sx, sy]), sub["value"].to_numpy(), dst, power, neighbors)
         out[f"{pollutant}_ugm3"] = res["value"]
         concentrations[pollutant] = res["value"]
+        out[f"{pollutant}_nearest_station_m"] = res["nearest_m"]
         nearest = np.minimum(nearest, res["nearest_m"])
     out["exposure_index"] = exposure_index(concentrations)
     out["nearest_station_m"] = nearest

@@ -194,3 +194,11 @@ layanan Cloud Run lain berskala ke nol saat tidak dipakai, dan Data Worker dibay
 
 `gcloud.cmd` salah mengurai argumen yang berisi spasi bila dipanggil dari Git Bash. Jalankan perintah semacam itu dari
 PowerShell, atau taruh konfigurasi di berkas YAML (`scripts/gcp/jobs/`).
+
+## PM2.5 IDW p = 1 seluruh stasiun (disiapkan 29 November 2026, belum di-deploy)
+
+`deploy.sh` kini mengatur `SPATIAL_PM25_VERSION=idw-p1-k0`: Worker menghitung PM2.5 sebagai IDW p = 1 seluruh
+stasiun langsung, tanpa bundle registry (model PM2.5 terbaik pada LOSO ds-v0.4.0). Job `data-worker` yang berjalan
+masih memakai `SPATIAL_PM25_VERSION=production` (`spatial-downscaling-pm25:1`) sampai `deploy.sh` dijalankan ulang.
+Kembali ke model terdaftar: atur `SPATIAL_PM25_VERSION=production`. Confidence berbasis galat ikut berlaku pada
+deploy yang sama ([kalibrasi](../../docs/experiments/confidence-calibration-ds-v0.4.0/README.md)).

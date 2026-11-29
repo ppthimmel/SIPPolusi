@@ -1,0 +1,96 @@
+{
+  "_comment": [
+    "Confidence score from held-out (LOSO) error per pollutant, estimation source and distance band.",
+    "Bands: docs/experiments/confidence-calibration-ds-v0.4.0 (calibrate.py, results/bands.json).",
+    "thresholds are PROVISIONAL until the team decides what relative error counts as high/medium/low."
+  ],
+  "dataset": "ds-v0.4.0",
+  "status": "provisional",
+  "thresholds": {
+    "metric": "rmse / mean_observed",
+    "high_max": 0.4,
+    "low_min": 0.7,
+    "zero_at": 1.4
+  },
+  "extrapolation_length_scale_m": 3000.0,
+  "pollutants": {
+    "no2": {
+      "mean_observed": 57.552,
+      "max_calibrated_m": 16991.5,
+      "sources": {
+        "idw": [
+          {
+            "min_m": 0.0,
+            "rmse": 49.277,
+            "n": 4359,
+            "groups": 14
+          }
+        ],
+        "idw_p1_all": [
+          {
+            "min_m": 0.0,
+            "rmse": 47.43,
+            "n": 4359,
+            "groups": 14
+          }
+        ],
+        "idw_xgboost_residual": [
+          {
+            "min_m": 0.0,
+            "rmse": 35.771,
+            "n": 4359,
+            "groups": 14
+          }
+        ],
+        "lightgbm": [
+          {
+            "min_m": 0.0,
+            "rmse": 36.14,
+            "n": 4359,
+            "groups": 14
+          }
+        ]
+      }
+    },
+    "pm25": {
+      "mean_observed": 34.933,
+      "max_calibrated_m": 5085.8,
+      "sources": {
+        "idw": [
+          {
+            "min_m": 0.0,
+            "rmse": 23.231,
+            "n": 7930,
+            "groups": 27
+          },
+          {
+            "min_m": 1000.0,
+            "rmse": 24.261,
+            "n": 23875,
+            "groups": 87
+          },
+          {
+            "min_m": 3000.0,
+            "rmse": 26.419,
+            "n": 2330,
+            "groups": 20
+          }
+        ],
+        "idw_p1_all": [
+          {
+            "min_m": 0.0,
+            "rmse": 22.582,
+            "n": 7930,
+            "groups": 27
+          },
+          {
+            "min_m": 1000.0,
+            "rmse": 22.609,
+            "n": 26205,
+            "groups": 90
+          }
+        ]
+      }
+    }
+  }
+}
