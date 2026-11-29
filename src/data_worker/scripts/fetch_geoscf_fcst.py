@@ -55,8 +55,8 @@ VERSION = "geoscf-fcst-preprocessed-v1"
 GRADS_UNIX_EPOCH = dt.date(1970, 1, 1).toordinal() + 1     # waktu GrADS 1970-01-01T00:00Z
 GRADS_STEP_UNITS = {"mn": "min", "hr": "h", "dy": "D"}
 #: Selisih larik ``time`` terhadap sumbu DAS yang dapat berarti sumbu bergeser: kelipatan jam, kurang
-#: dari setahun. Kesalahan tahun di sisi server (8 tahun, tahun 1 atau 30) jauh di atas batas ini, dan
-#: kesalahan menit bukan kelipatan jam.
+#: dari setahun. Kesalahan menit bukan kelipatan jam; posisi yang hanya tahunnya salah tidak dihitung
+#: sama sekali (``axis_shift``), termasuk selisih tepat satu tahun.
 AXIS_SHIFT_LIMIT = pd.Timedelta(days=366)
 
 
@@ -91,11 +91,18 @@ def axis_shift(decoded: pd.DatetimeIndex, expected: pd.DatetimeIndex) -> pd.Time
     Kesalahan di sisi server tersebar: tahun atau menit salah, atau tidak terbaca, dengan selisih
     yang berbeda-beda. Bila DAS dan subset tidak sepadan (mis. awal agregasi dipangkas di antara
     kedua permintaan), banyak posisi bergeser dengan selisih yang sama, berupa kelipatan jam.
-    Pergeseran dilaporkan bila selisih kelipatan jam (di bawah ``AXIS_SHIFT_LIMIT``) yang paling
-    sering muncul lebih banyak daripada posisi yang selaras, dan muncul sedikitnya dua kali, atau
-    sekali bila larik hanya satu posisi.
+    Posisi yang hanya tahunnya salah (bulan, hari, jam, dan menit sama dengan sumbu) adalah
+    kesalahan server yang paling sering, bukan pergeseran sumbu, jadi tidak dihitung; selisih
+    tepat satu tahun (365/366 hari) pun tidak lolos sebagai pergeseran. Pergeseran dilaporkan bila
+    selisih kelipatan jam (di bawah ``AXIS_SHIFT_LIMIT``) yang paling sering muncul lebih banyak
+    daripada posisi yang selaras, dan muncul sedikitnya dua kali, atau sekali bila larik hanya
+    satu posisi.
     """
-    offsets = pd.Series(decoded - expected).dropna()
+    decoded, expected = pd.DatetimeIndex(decoded), pd.DatetimeIndex(expected)
+    year_only = ((decoded.year != expected.year) & (decoded.month == expected.month)
+                 & (decoded.day == expected.day) & (decoded.hour == expected.hour)
+                 & (decoded.minute == expected.minute))
+    offsets = pd.Series(decoded - expected)[~np.asarray(year_only, dtype=bool)].dropna()
     agree = int((offsets == pd.Timedelta(0)).sum())
     seconds = offsets.dt.total_seconds()
     hourly = offsets[(seconds != 0) & (offsets.abs() < AXIS_SHIFT_LIMIT) & (seconds % 3600 == 0)]
