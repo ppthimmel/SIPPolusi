@@ -85,6 +85,7 @@ class SourceMetadata:
     background_sources: dict[str, int]
     rejected_graph_rows: dict[str, int]
     downscaling_fallback: tuple[str, ...] = ()
+    pollutant_sources: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)

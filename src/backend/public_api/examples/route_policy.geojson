@@ -135,7 +135,8 @@
     },
     "estimation": {
       "source": "idw",
-      "fallback_pollutants": []
+      "fallback_pollutants": [],
+      "pollutant_sources": {}
     },
     "solver": "mock",
     "comparison": {

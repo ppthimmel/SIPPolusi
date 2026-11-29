@@ -40,10 +40,33 @@ export function fmtPercent(value: number): string {
 
 const POLLUTANT_LABEL: Record<Pollutant, string> = { pm25: "PM2.5", no2: "NO2" };
 
+/** IDW sources: the fallback "idw" and configured parameter sets such as "idw_p1_all" or "idw_p2_k8". */
+export function isIdwSource(source: string): boolean {
+  return source === "idw" || /^idw_p\d+(\.\d+)?_(all|k\d+)$/.test(source);
+}
+
 /** "Sumber estimasi" in the result details, from metadata.estimation (TI-SE-10, D-07).
  *  Claims satellite and meteorological input only when the downscaling model took
- *  part; an IDW estimate comes from ground sensors alone. */
-export function estimationSourceLabel(source: string | null, fallback: readonly Pollutant[]): string {
+ *  part; an IDW estimate comes from ground sensors alone. With per-pollutant sources
+ *  each pollutant is described on its own, so "hybrid" (PM2.5 IDW + NO2 model) does
+ *  not read as if PM2.5 also came from the model. */
+export function estimationSourceLabel(
+  source: string | null,
+  fallback: readonly Pollutant[],
+  pollutantSources: Partial<Record<Pollutant, string>> = {},
+): string {
+  const known = (["pm25", "no2"] as const).filter((p) => pollutantSources[p]);
+  if (known.length) {
+    return known
+      .map((p) => {
+        const method = isIdwSource(pollutantSources[p]!)
+          ? tr("interpolasi dari sensor darat SPKU (IDW)", "interpolation from SPKU ground sensors (IDW)") +
+            (fallback.includes(p) ? tr(", karena modelnya tidak tersedia", ", because the model is unavailable") : "")
+          : tr("model downscaling spasial dari data satelit, meteorologi, dan sensor darat", "spatial downscaling model from satellite, meteorological and ground-sensor data");
+        return `${POLLUTANT_LABEL[p]}: ${method}`;
+      })
+      .join("; ");
+  }
   const sensors = tr("interpolasi dari sensor darat SPKU", "interpolation from SPKU ground sensors");
   const fellBack = fallback.map((p) => POLLUTANT_LABEL[p]).join(tr(" dan ", " and "));
   switch (source) {

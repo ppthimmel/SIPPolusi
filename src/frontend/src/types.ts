@@ -71,6 +71,9 @@ export interface RouteMetadata {
   estimationSource: string | null;
   /** Pollutants estimated by the IDW fallback instead of the registered model. */
   downscalingFallback: Pollutant[];
+  /** metadata.estimation.pollutant_sources: each pollutant's method, e.g. pm25 "idw_p1_all" (ground-sensor
+   *  interpolation, the configured method) and no2 "idw_xgboost_residual" (downscaling model). */
+  pollutantSources: Partial<Record<Pollutant, string>>;
   routePolicyVersion: string | null;
   /** Version of the OSM road graph the route was computed on. */
   graphVersion: string | null;

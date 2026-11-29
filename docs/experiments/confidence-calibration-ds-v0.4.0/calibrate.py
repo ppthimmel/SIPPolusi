@@ -7,7 +7,7 @@ Writes the band table the Worker's confidence score reads (``spatial_model/confi
   a source), as in the model comparison.
 * Distance: ``nn_dist``, the nearest station with a label that hour outside the hidden group. This is what the
   Worker records per pollutant as ``<pollutant>_nearest_station_m``.
-* ``idw``: IDW p=2 k=8, the Worker fallback. ``idw_p1_all``: IDW p=1 over every station, the PM2.5 production
+* ``idw_p2_k8``: IDW p=2 k=8, the Worker fallback with its default settings. ``idw_p1_all``: IDW p=1 over every station, the PM2.5 production
   estimate (best PM2.5 LOSO model on ds-v0.4.0). Computed once with every station allowed: ``spatial_features``
   already drops the target's own group, so the hidden station's features equal those of its LOSO fold.
 * NO2 learned models: the repository-code LOSO predictions of ``no2_loso_investigation/controlled.py`` (CPU, 5 seeds,
@@ -84,7 +84,7 @@ all_rows = []
 for target in ("pm25", "no2"):
     base = rows_for(target)
     base = base[np.isfinite(base.nn_dist)]
-    all_rows.append(base.assign(source="idw", predicted=base.idw))
+    all_rows.append(base.assign(source="idw_p2_k8", predicted=base.idw))
     all_rows.append(base.assign(source="idw_p1_all", predicted=base.idw_p1_all))
     if target == "no2":
         preds = pd.read_parquet(CTRL / "repo_cpu_predictions.parquet")
