@@ -111,3 +111,17 @@ async def test_a_failed_query_gives_its_slot_back():
         with pytest.raises(CacheUnavailable) as exc:
             await repo.read_surface_edges(WINDOW, "v1", BBOX)
         assert exc.value.reason == CacheUnavailable.QUERY_TIMEOUT
+
+
+async def test_zero_wait_still_uses_a_free_slot_and_refuses_only_when_full():
+    release = asyncio.Event()
+    db = FakeDb(release)
+    repo = _repo(db, surface_max_concurrency=1, surface_wait_s=0)
+    first = asyncio.create_task(repo.read_surface_edges(WINDOW, "v1", BBOX))
+    await asyncio.sleep(0.01)
+    assert db.acquired == 1  # wait_for(acquire(), 0) would have refused this one
+    with pytest.raises(CacheUnavailable) as exc:
+        await repo.read_surface_edges(WINDOW, "v1", BBOX)
+    assert exc.value.reason == CacheUnavailable.SURFACE_BUSY
+    release.set()
+    assert len(await first) == 1

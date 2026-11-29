@@ -169,7 +169,7 @@ Semua galat memakai skema `{"error": {"code", "message", "request_id", "reason"?
 | 500 | `internal_error` | – | Galat tak terduga; detail hanya di log | Cache API |
 | 503 | `geocoding_unavailable` | `not_configured`, `provider_timeout`, `provider_error` | Pencarian lokasi tidak tersedia; rute tetap dapat dicari lewat peta dan koordinat | Cache API |
 | 502 | `upstream_unavailable` | – | Cache API tidak dapat dihubungi | Gateway |
-| 503 | `cache_unavailable` | `cache_empty`, `database_unavailable`, `query_timeout` | Cache kosong (belum ada time window complete) atau tidak dapat dibaca | Cache API |
+| 503 | `cache_unavailable` | `cache_empty`, `database_unavailable`, `query_timeout`, `surface_busy` | Cache kosong (belum ada time window complete) atau tidak dapat dibaca. `surface_busy` hanya dari `/v1/exposure-surface`: semua slot kueri heatmap terpakai ([pollution](../pollution/README.md#heatmap-tidak-boleh-menggagalkan-rute)) | Cache API |
 | 503 | `route_service_unavailable` | `solver_timeout`, `solver_unreachable`, `solver_error`, `invalid_solver_response`, `solver_no_route`, `deadline_exceeded` | Route Model gagal dan fallback tidak tersedia. `solver_no_route`: model tidak menemukan rute padahal planner sudah memastikan tujuan dapat dicapai | Cache API |
 | 504 | `upstream_timeout` | – | Cache API tidak menjawab dalam 10 s | Gateway |
 

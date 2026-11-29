@@ -281,7 +281,12 @@ class PollutionRepository:
         without touching the pool. The timeout is SET LOCAL, so it ends with the
         transaction and pooled connections keep the default for route reads."""
         try:
-            await asyncio.wait_for(self._surface_slots.acquire(), self._surface_wait_s)
+            if self._surface_slots.locked():
+                await asyncio.wait_for(self._surface_slots.acquire(), self._surface_wait_s)
+            else:
+                # A free slot is taken without waiting: wait_for(..., 0) would time out
+                # before acquire() runs, refusing every request when surface_wait_s is 0.
+                await self._surface_slots.acquire()
         except (TimeoutError, asyncio.TimeoutError):
             raise CacheUnavailable("Heatmap sedang sibuk; coba lagi sebentar lagi.",
                                    CacheUnavailable.SURFACE_BUSY) from None
