@@ -273,6 +273,20 @@ def test_geoscf_fetch_ana_das_bergeser_dari_subset_ditolak():
         geoscf.fetch_ana(client(routes), dt.datetime(2026, 10, 1, 5, 15, tzinfo=UTC), stored=set())
 
 
+def test_geoscf_ana_satu_jam_dengan_tahun_kurang_satu_diterima():
+    """Fetch ana satu jam (keadaan biasa tiap siklus) dengan tahun salah tepat satu: kesalahan server,
+    bukan pergeseran sumbu; nilai tetap tersimpan pada jam sumbu DAS."""
+    clean = _ana_subset_text(ANA_FIRST_INDEX, ANA_FIRST_INDEX)
+    year_minus_one = 739890.8541666666 - 365                       # 2025-09-30 20:30Z
+    assert geoscf.fcst_script._grads_time([year_minus_one])[0] == pd.Timestamp("2025-09-30 20:30", tz="UTC")
+    text = clean.replace("time, [1]\n739890.8541666666", f"time, [1]\n{year_minus_one!r}")
+    assert text != clean
+    expected, _ = geoscf.parse_ana(clean, _ana_published(), ANA_HOURS[0])
+    frame, quality = geoscf.parse_ana(text, _ana_published(), ANA_HOURS[0])
+    pd.testing.assert_frame_equal(frame, expected)
+    assert len(frame) == 9 and quality["time_mismatch_hours"] == 1
+
+
 def test_geoscf_ana_start_kebalikan_ana_index():
     first = pd.Timestamp("2025-08-04 09:30", tz="UTC")
     assert geoscf.ana_start(first, ANA_FIRST_INDEX) == ANA_HOURS[0]
@@ -485,6 +499,9 @@ def test_geoscf_fcst_larik_time_bergeser_seragam_ditolak(changes):
     (["2026-11-26 10:30", "2026-11-26 11:30"], 1),                      # seluruhnya bergeser
     (["2026-11-26 09:30", "2026-11-26 11:30"], None),                   # satu selaras, satu salah
     (["2018-11-26 09:30", "2018-11-26 10:30"], None),                   # tahun salah pada seluruhnya
+    (["2025-11-26 09:30"], None),                                       # satu posisi, tahun − 1 (−365 hari)
+    (["2027-11-26 09:30"], None),                                       # satu posisi, tahun + 1 (+365 hari)
+    (["2025-11-26 09:30", "2025-11-26 10:30"], None),                   # tahun − 1 pada seluruhnya
 ])
 def test_geoscf_axis_shift(decoded, shift_h):
     expected = pd.date_range("2026-11-26 09:30", periods=len(decoded), freq="h", tz="UTC")
