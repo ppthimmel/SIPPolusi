@@ -10,11 +10,11 @@ from psycopg import sql
 
 from spatial_model.data.grid import GridSpec
 from .aggregate import aggregate_grid_to_edges
-from .confidence import IDW_CAP, DEFAULT_LENGTH_SCALE_M
+from .confidence import policy_identity
 
 GRID_COLUMNS = ("cell_id", "x", "y", "pm25_ugm3", "no2_ugm3", "confidence_score", "pm25_source", "no2_source")
 TRACE_VERSION = 1
-CONFIDENCE_POLICY = dict(status="provisional", cap=IDW_CAP, length_scale_m=DEFAULT_LENGTH_SCALE_M)
+CONFIDENCE_POLICY = policy_identity()
 
 
 def _json(value):
