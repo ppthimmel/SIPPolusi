@@ -27,6 +27,20 @@ def _free_port():
         return s.getsockname()[1]
 
 
+def _stop(server):
+    # On Windows a venv's python.exe is a launcher that starts the base interpreter as a child, and the MLflow server
+    # runs in that child. Killing only the launcher would leave the server running, so kill the whole process tree.
+    if sys.platform == "win32":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(server.pid)], capture_output=True)
+    else:
+        server.terminate()
+    try:
+        server.wait(timeout=15)
+    except subprocess.TimeoutExpired:
+        server.kill()
+        server.wait()
+
+
 @pytest.fixture(scope="module")
 def registry(tmp_path_factory):
     root = tmp_path_factory.mktemp("registry")
@@ -49,17 +63,15 @@ def registry(tmp_path_factory):
             break
         except OSError:
             if server.poll() is not None or time.monotonic() > deadline:
-                server.kill()
+                _stop(server)
                 log.close()
                 pytest.fail("MLflow server did not start:\n" + (root / "server.log").read_text(errors="ignore")[-3000:])
             time.sleep(0.5)
-    yield SimpleNamespace(uri=uri, bucket=bucket)
-    server.terminate()
     try:
-        server.wait(timeout=15)
-    except subprocess.TimeoutExpired:
-        server.kill()
-    log.close()
+        yield SimpleNamespace(uri=uri, bucket=bucket)
+    finally:
+        _stop(server)
+        log.close()
 
 
 @pytest.fixture
