@@ -102,4 +102,11 @@ describe("estimationSourceLabel (TI-SE-10, D-07)", () => {
     expect(estimationSourceLabel(null, [])).toBe("Estimasi spasial; sumbernya tidak dilaporkan server");
     expect(estimationSourceLabel("mixed", [])).toContain("Sebagian ruas");
   });
+  it("labels a pollutant whose route edges mixed model and IDW explicitly", () => {
+    const text = estimationSourceLabel("hybrid", [], { pm25: "mixed_idw", no2: "mixed" });
+    expect(text).toBe(
+      "PM2.5: interpolasi dari sensor darat SPKU (IDW); " +
+        "NO2: sebagian ruas dari model downscaling spasial, sebagian dari interpolasi sensor darat SPKU (IDW)",
+    );
+  });
 });

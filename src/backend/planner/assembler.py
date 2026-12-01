@@ -25,7 +25,8 @@ from pollution.repository import PollutionRepository
 from .models import SnappedPoint, SolverInput, SourceMetadata
 from .schemas import RouteRequestIn
 from .validation import validate_route_request
-from .weights import attach_edge_weights, count_sources, downscaling_fallbacks, pollutant_sources
+from .weights import (attach_edge_weights, count_sources, downscaling_fallbacks, estimated_edge_ids,
+                      pollutant_sources)
 
 
 async def build_solver_input(
@@ -54,8 +55,12 @@ async def build_solver_input(
     edges, status = attach_edge_weights(subgraph, read, request.profile, request.pollutant)  # R11
     estimation, background = count_sources(edges, read.weights_by_edge_id())
     # Weights are read without lineage (one row per edge stays small), so the run's
-    # per-pollutant provenance comes from one row of the window instead.
-    provenance = await pollution.window_model_metadata(read.window)
+    # fallback reasons come from one row of the window, and the per-pollutant sources
+    # from the distinct metadata of the subgraph's own estimated edges.
+    estimated = estimated_edge_ids(edges)
+    provenance, edge_metadata = await asyncio.gather(
+        pollution.window_model_metadata(read.window),
+        pollution.edges_model_metadata(read.window, estimated))
 
     return SolverInput(
         request_id=request_id,
@@ -76,7 +81,7 @@ async def build_solver_input(
             background_sources=background,
             rejected_graph_rows=dict(subgraph.rejected),
             downscaling_fallback=downscaling_fallbacks(edges, provenance),
-            pollutant_sources=pollutant_sources(edges, provenance),
+            pollutant_sources=pollutant_sources(edge_metadata),
         ),
         nodes={node_id: node.point for node_id, node in subgraph.nodes.items()},
         edges=edges,

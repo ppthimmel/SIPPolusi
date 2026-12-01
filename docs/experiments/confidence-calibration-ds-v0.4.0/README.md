@@ -10,7 +10,7 @@ estimate. This folder holds the held-out error table it reads (`src/data_worker/
 - **Distance:** distance to the nearest station with a label that hour, outside the hidden group. The Worker records
   the same distance per pollutant as `<pollutant>_nearest_station_m`.
 - **Sources:**
-  - `idw_p2_k8`: IDW p=2 k=8 (the fallback with its default settings). The grid labels the fallback plain `idw`; the Worker looks it up under the fallback's actual power and neighbours, so a fallback configured differently (say p=3 k=4) has no calibration and gets the worst error of its pollutant.
+  - `idw_p2_k8`: IDW p=2 k=8 (the fallback with its default settings). The grid labels the fallback plain `idw`; the Worker looks it up under the fallback's actual power and neighbours, so a fallback configured differently (say p=3 k=4) has no calibration and gets the worst error of its pollutant. A registered PM2.5 model that selected epoch zero (pure IDW) is named after its own IDW (p=2 k=8, from the bundle's `idw_power`/`idw_neighbors`), so it keeps this calibration whatever the fallback is configured to.
   - `idw_p1_all`: IDW p=1 over every station (PM2.5 production).
   - NO₂ learned models: the repository-code CPU LOSO predictions from `../model-comparison-ds-v0.4.0/no2_loso_investigation/controlled.py`, 5 seeds pooled. `XGBoost + IDW corr` maps to `idw_xgboost_residual`, `LightGBM` to `lightgbm`.
 - **Bands:** start at 0 / 1 / 2 / 3 / 5 km.

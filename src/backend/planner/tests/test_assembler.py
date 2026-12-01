@@ -47,6 +47,21 @@ async def test_partial_pollution_cache_is_flagged(osm_repo, settings):
     assert all(e.confidence_score == 0 and e.exposure_index > 0 for e in imputed)
 
 
+async def test_pollutant_sources_come_from_every_estimated_edge_not_the_windows_first(osm_repo, settings):
+    """The window's first row says NO2 came from the model; some of this route's edges fell back to IDW cells.
+    Imputed edges (no estimate) do not count."""
+    model = {"no2": {"source": "lightgbm", "cell_sources": ["lightgbm"]}, "pm25": {"source": "idw_p1_all"}}
+    idw = {"no2": {"source": "idw", "cell_sources": ["idw"]}, "pm25": {"source": "idw_p1_all"}}
+    weights = [weight(i) for i in range(1, 41) if i != 40]
+    repo = FakePollutionRepository(weights, model_metadata=model, edge_metadata={7: idw, 40: {"pm25": {"source": "x"}}})
+    si = await plan(request_body(), osm_repo, repo, settings)
+    assert si.source.pollutant_sources == {"no2": "mixed", "pm25": "idw_p1_all"}
+    assert si.source.downscaling_fallback == ()
+    only_model = FakePollutionRepository(weights, model_metadata=model)
+    assert (await plan(request_body(), osm_repo, only_model, settings)).source.pollutant_sources == {
+        "no2": "lightgbm", "pm25": "idw_p1_all"}
+
+
 async def test_invalid_and_outside_requests_do_not_touch_the_caches(osm_repo, pollution_repo, settings):
     with pytest.raises(InvalidRequest):
         await plan(request_body(alpha=0.7, beta=0.7), osm_repo, pollution_repo, settings)

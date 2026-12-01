@@ -102,6 +102,22 @@ ORDER BY p.edge_id
 LIMIT 1
 """
 
+# The distinct model_metadata values of some edges of a window: per-pollutant sources
+# of a request subgraph's own estimated edges (a run's rows share a handful of values, stored once in
+# edge_metadata), without reading lineage for every edge. (edge_id, time_window_start)
+# is the primary key, so this walks it for the given edges. Deduplicating metadata_id
+# (and legacy inline values) before the join keeps it to a handful of jsonb values:
+# for 64k edges of 4.8M rows, 55-75 ms instead of 135-195 ms for DISTINCT over every
+# joined row (local PostGIS 18, warm cache).
+_SQL_EDGES_MODEL_METADATA = f"""
+SELECT DISTINCT {_MODEL_METADATA} AS model_metadata
+FROM (SELECT DISTINCT metadata_id, model_metadata
+      FROM pollution.edge_pollution
+      WHERE time_window_start = $1
+        AND edge_id = ANY($2::bigint[])) p
+LEFT JOIN pollution.edge_metadata m ON m.metadata_id = p.metadata_id
+"""
+
 # Exposure surface, zoom >= 14 (get_exposure_surface, TI-SE-08): one row per edge of
 # graph_version with its stored geometry, [[lon, lat], ...] rounded to 6 decimals.
 _SQL_SURFACE_EDGES = """
@@ -308,6 +324,22 @@ class PollutionRepository:
             import json
             value = json.loads(value)
         return value if isinstance(value, dict) else {}
+
+    async def edges_model_metadata(self, window: WindowInfo, edge_ids) -> list[dict]:
+        """The distinct model_metadata values of edge_ids in window ({} for legacy rows)."""
+        ids = sorted({int(e) for e in edge_ids})
+        if not ids:
+            return []
+        async with self._db.connection() as conn:
+            rows = await conn.fetch(_SQL_EDGES_MODEL_METADATA, window.time_window_start, ids)
+        values = []
+        for r in rows:
+            value = r["model_metadata"]
+            if isinstance(value, str):
+                import json
+                value = json.loads(value)
+            values.append(value if isinstance(value, dict) else {})
+        return values
 
     async def read_pollution_weight(
         self,
