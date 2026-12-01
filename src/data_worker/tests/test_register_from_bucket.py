@@ -149,7 +149,7 @@ def test_spatial_bundle_is_packaged_registered_and_not_duplicated(registry, clie
     (lambda f: (f / "policies" / "policy_0.pt").write_bytes(b"changed"), "Package file changed"),
     (lambda f: (f / "notes.txt").write_text("extra"), "does not list"),
     (lambda f: (f / "package.json").unlink(), "Neither package.json nor bundle.json"),
-])
+], ids=["changed-file", "extra-file", "missing-manifest"])
 def test_damaged_route_package_registers_nothing(registry, client, damage, message, request):
     prefix = f"incoming/route/bad-{request.node.callspec.id}"
     before = len(_versions(client, "morl-route-policy"))
