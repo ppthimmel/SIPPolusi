@@ -251,9 +251,12 @@ URL Pushgateway yang dipakai Data Worker.
 
 Akses: VM tidak punya IP publik. Prometheus dan Alertmanager tidak punya autentikasi, jadi dua aturan *firewall*
 (`deploy.sh observability-setup`) membatasinya: `sippolusi-observability-allow-grafana` (prioritas 900) mengizinkan
-tcp 9090 dan 9093 hanya dari *network tag* `sippolusi-grafana` (Direct VPC egress Grafana), dan
+tcp 9090 dan 9093 hanya dari subnet `observability-grafana` (10.93.0.0/26), yang hanya dipakai Direct VPC egress
+Grafana, dan
 `sippolusi-observability-deny-internal` (prioritas 1000) menolak semua lalu lintas lain dari 10.128.0.0/9, yang tanpa
 itu dibuka `default-allow-internal`. stackdriver_exporter dan blackbox_exporter hanya mendengarkan 127.0.0.1.
+Sumbernya subnet, bukan *network tag*: Cloud Run tidak mendukung *network tag* pada aturan *firewall ingress*, dan IP
+Direct VPC egress berubah-ubah (versi pertama aturan ini memakai tag dan tidak pernah cocok, 1 Desember 2026).
 `OBS_VM_TYPE` berlaku juga untuk VM yang sudah ada: `deploy.sh observability-vm` memeriksa tipe itu sebelum menulis
 apa pun, menggantinya saat VM berhenti, dan mengembalikan tipe lama bila VM gagal dinyalakan dengan tipe baru.
 
