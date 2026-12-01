@@ -100,6 +100,11 @@ Tidak termasuk `all` dan tidak dijalankan CI. Prometheus, Alertmanager, dan kedu
 Cloud Run, per request dan berskala ke nol. Rinciannya, termasuk biaya, di
 [`docs/devops/observability-gcp.md`](../../docs/devops/observability-gcp.md).
 
+`observability-setup` idempoten dan membuat IP internal VM (`observability-vm-ip`), Cloud NAT, serta aturan *firewall*
+`sippolusi-observability-allow-grafana` dan `sippolusi-observability-deny-internal`. Proyek yang disiapkan sebelum
+1 Desember 2026 harus menjalankannya ulang sebelum `deploy.sh observability`; tanpa itu `deploy.sh grafana` gagal karena
+IP internal VM belum ada.
+
 Image diberi tag commit asalnya, sehingga revisi yang berjalan dapat ditelusuri ke kode; `deploy.sh observability`
 menolak berjalan tanpa `OBS_IMAGE_TAG`. Jalankan dari *working tree* yang bersih pada commit yang sudah di-*push*.
 
@@ -109,7 +114,7 @@ for img in prometheus alertmanager pushgateway grafana; do
   gcloud builds submit src/observability/$img --config scripts/gcp/cloudbuild.yaml --region asia-southeast2 \
     --substitutions _IMAGE=$img,_TAG=$TAG
 done
-scripts/gcp/deploy.sh observability-setup         # sekali, oleh admin: akun layanan, secret, metrik log, IP VM, Cloud NAT
+scripts/gcp/deploy.sh observability-setup         # oleh admin: akun layanan, secret, metrik log, IP VM, Cloud NAT, firewall
 OBS_IMAGE_TAG=$TAG scripts/gcp/deploy.sh observability             # pushgateway + VM + Grafana
 OBS_IMAGE_TAG=$TAG scripts/gcp/deploy.sh observability-vm          # hanya VM: tulis metadata, stop lalu start
 CACHE_API_SCRAPE=1 OBS_IMAGE_TAG=$TAG scripts/gcp/deploy.sh observability-vm   # hanya selama uji beban (#111)
