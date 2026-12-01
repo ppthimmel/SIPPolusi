@@ -27,6 +27,20 @@ def _free_port():
         return s.getsockname()[1]
 
 
+def _stop(server):
+    # On Windows a venv's python.exe is a launcher that starts the base interpreter as a child, and the MLflow server
+    # runs in that child. Killing only the launcher would leave the server running, so kill the whole process tree.
+    if sys.platform == "win32":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(server.pid)], capture_output=True)
+    else:
+        server.terminate()
+    try:
+        server.wait(timeout=15)
+    except subprocess.TimeoutExpired:
+        server.kill()
+        server.wait()
+
+
 @pytest.fixture(scope="module")
 def registry(tmp_path_factory):
     root = tmp_path_factory.mktemp("registry")
@@ -41,25 +55,27 @@ def registry(tmp_path_factory):
         command += ["--workers", "1"]
     log = open(root / "server.log", "wb")
     server = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, env=env)
-    uri = f"http://127.0.0.1:{port}"
-    deadline = time.monotonic() + 90
-    while True:
-        try:
-            urllib.request.urlopen(uri + "/health", timeout=2)
-            break
-        except OSError:
-            if server.poll() is not None or time.monotonic() > deadline:
-                server.kill()
-                log.close()
-                pytest.fail("MLflow server did not start:\n" + (root / "server.log").read_text(errors="ignore")[-3000:])
-            time.sleep(0.5)
-    yield SimpleNamespace(uri=uri, bucket=bucket)
-    server.terminate()
+    # Cleanup covers startup too: Ctrl+C or an error while waiting for /health must not leave the server running.
+    stopped = False
     try:
-        server.wait(timeout=15)
-    except subprocess.TimeoutExpired:
-        server.kill()
-    log.close()
+        uri = f"http://127.0.0.1:{port}"
+        deadline = time.monotonic() + 90
+        while True:
+            try:
+                urllib.request.urlopen(uri + "/health", timeout=2)
+                break
+            except OSError:
+                if server.poll() is not None or time.monotonic() > deadline:
+                    _stop(server)  # before reading the log, so it holds everything the server wrote
+                    stopped = True
+                    pytest.fail("MLflow server did not start:\n"
+                                + (root / "server.log").read_text(errors="ignore")[-3000:])
+                time.sleep(0.5)
+        yield SimpleNamespace(uri=uri, bucket=bucket)
+    finally:
+        if not stopped:
+            _stop(server)
+        log.close()
 
 
 @pytest.fixture
@@ -137,7 +153,7 @@ def test_spatial_bundle_is_packaged_registered_and_not_duplicated(registry, clie
     (lambda f: (f / "policies" / "policy_0.pt").write_bytes(b"changed"), "Package file changed"),
     (lambda f: (f / "notes.txt").write_text("extra"), "does not list"),
     (lambda f: (f / "package.json").unlink(), "Neither package.json nor bundle.json"),
-])
+], ids=["changed-file", "extra-file", "missing-manifest"])
 def test_damaged_route_package_registers_nothing(registry, client, damage, message, request):
     prefix = f"incoming/route/bad-{request.node.callspec.id}"
     before = len(_versions(client, "morl-route-policy"))
