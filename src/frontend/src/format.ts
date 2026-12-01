@@ -40,9 +40,10 @@ export function fmtPercent(value: number): string {
 
 const POLLUTANT_LABEL: Record<Pollutant, string> = { pm25: "PM2.5", no2: "NO2" };
 
-/** IDW sources: the fallback "idw" and configured parameter sets such as "idw_p1_all" or "idw_p2_k8". */
+/** IDW sources: the fallback "idw", configured parameter sets such as "idw_p1_all" or "idw_p2_k8", and
+ *  "mixed_idw" (a route whose edges used several IDW variants, all ground sensors only). */
 export function isIdwSource(source: string): boolean {
-  return source === "idw" || /^idw_p\d+(\.\d+)?_(all|k\d+)$/.test(source);
+  return source === "idw" || source === "mixed_idw" || /^idw_p\d+(\.\d+)?_(all|k\d+)$/.test(source);
 }
 
 /** "Sumber estimasi" in the result details, from metadata.estimation (TI-SE-10, D-07).
@@ -59,7 +60,14 @@ export function estimationSourceLabel(
   if (known.length) {
     return known
       .map((p) => {
-        const method = isIdwSource(pollutantSources[p]!)
+        const source = pollutantSources[p]!;
+        if (source === "mixed") {
+          return `${POLLUTANT_LABEL[p]}: ` + tr(
+            "sebagian ruas dari model downscaling spasial, sebagian dari interpolasi sensor darat SPKU (IDW)",
+            "partly from the spatial downscaling model, partly from interpolation of SPKU ground sensors (IDW)",
+          );
+        }
+        const method = isIdwSource(source)
           ? tr("interpolasi dari sensor darat SPKU (IDW)", "interpolation from SPKU ground sensors (IDW)") +
             (fallback.includes(p) ? tr(", karena modelnya tidak tersedia", ", because the model is unavailable") : "")
           : tr("model downscaling spasial dari data satelit, meteorologi, dan sensor darat", "spatial downscaling model from satellite, meteorological and ground-sensor data");

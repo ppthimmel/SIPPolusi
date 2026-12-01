@@ -80,7 +80,9 @@ class SourceOut(BaseModel):
     downscaling_fallback: list[str] = Field(
         default_factory=list, description="Polutan yang estimasinya dari fallback, bukan model downscaling terdaftar")
     pollutant_sources: dict[str, str] = Field(
-        default_factory=dict, description="Metode estimasi per polutan (model_metadata[polutan].source)")
+        default_factory=dict, description=(
+            "Metode estimasi per polutan atas ruas subgraf yang berestimasi; mixed = model dan IDW, "
+            "mixed_idw = beberapa varian IDW"))
 
 
 class SolverNodeOut(BaseModel):

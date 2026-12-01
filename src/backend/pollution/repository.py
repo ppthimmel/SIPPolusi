@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from collections import Counter
 from collections.abc import Callable
@@ -62,7 +63,7 @@ SELECT p.edge_id, p.time_window_start,
        round(p.exposure_index::numeric, 4)::float8 AS exposure_index,
        round(p.confidence_score::numeric, 4)::float8 AS confidence_score,
        p.background_source, p.estimation_source,
-       p.graph_version, p.model_version{lineage},
+       p.graph_version, p.model_version, p.metadata_id{lineage},
        e.walk_allowed, e.bike_allowed
 FROM pollution.edge_pollution p
 LEFT JOIN osm.road_edge e ON e.edge_id = p.edge_id AND e.graph_version = p.graph_version{lineage_join}
@@ -100,6 +101,15 @@ FROM pollution.edge_pollution p{_JOIN_MODEL_METADATA}
 WHERE p.time_window_start = $1
 ORDER BY p.edge_id
 LIMIT 1
+"""
+
+# model_metadata values by metadata_id: a route's per-pollutant sources from the
+# handful of distinct ids its edges point at (read with the weights), so the route
+# path never touches its edges a second time. Primary-key lookup.
+_SQL_MODEL_METADATA_BY_ID = """
+SELECT metadata_id, model_metadata
+FROM pollution.edge_metadata
+WHERE metadata_id = ANY($1::bigint[])
 """
 
 # Exposure surface, zoom >= 14 (get_exposure_surface, TI-SE-08): one row per edge of
@@ -169,6 +179,7 @@ class PollutionRepository:
         surface_max_concurrency: int = 2,
         surface_wait_s: float = 1.0,
         surface_statement_timeout_ms: int = 6000,
+        provenance_statement_timeout_ms: int = 1000,
     ):
         self._db = db
         self._osm = osm
@@ -180,6 +191,7 @@ class PollutionRepository:
         self._surface_slots = asyncio.Semaphore(surface_max_concurrency)
         self._surface_wait_s = surface_wait_s
         self._surface_statement_timeout_ms = surface_statement_timeout_ms
+        self._provenance_statement_timeout_ms = provenance_statement_timeout_ms
 
     @staticmethod
     def _window(row) -> WindowInfo:
@@ -228,7 +240,6 @@ class PollutionRepository:
 
     async def read_edge_trace(self, edge_id: int, time_window: TimeWindow | str = "latest") -> dict:
         """Durable lineage for one completed cached edge; explicit legacy status if absent."""
-        import json
         window = await self.resolve_window(time_window)
         async with self._db.connection() as conn:
             row = await conn.fetchrow("""SELECT e.trace_run_id, r.manifest, r.trace_sha256
@@ -305,9 +316,27 @@ class PollutionRepository:
         async with self._db.connection() as conn:
             value = await conn.fetchval(_SQL_WINDOW_MODEL_METADATA, window.time_window_start)
         if isinstance(value, str):
-            import json
             value = json.loads(value)
         return value if isinstance(value, dict) else {}
+
+    async def model_metadata_by_id(self, metadata_ids) -> dict[int, dict]:
+        """model_metadata of the given edge_metadata ids, under the short
+        provenance_statement_timeout_ms (it only labels a route; see planner.assembler)."""
+        ids = sorted({int(i) for i in metadata_ids})
+        if not ids:
+            return {}
+        async with self._db.connection() as conn:
+            async with conn.transaction(readonly=True):
+                await conn.execute("SELECT set_config('statement_timeout', $1, true)",
+                                   str(self._provenance_statement_timeout_ms))
+                rows = await conn.fetch(_SQL_MODEL_METADATA_BY_ID, ids)
+        out = {}
+        for r in rows:
+            value = r["model_metadata"]
+            if isinstance(value, str):
+                value = json.loads(value)
+            out[int(r["metadata_id"])] = value if isinstance(value, dict) else {}
+        return out
 
     async def read_pollution_weight(
         self,
@@ -357,7 +386,6 @@ class PollutionRepository:
             data = {k: r[k] for k in _WEIGHT_FIELDS if k in r}
             metadata = data.get("model_metadata", {})
             if isinstance(metadata, str):
-                import json
                 metadata = json.loads(metadata)
             data["model_metadata"] = metadata
             weights.append(EdgeWeight(**data))
