@@ -196,26 +196,34 @@ observability_vm() {
     local current
     if current="$("$GCLOUD" compute instances describe "$OBS_VM" --project="$PROJECT" --zone="$ZONE" \
                   --format='value(machineType.basename())' 2>/dev/null)"; then
+        # Check a new type first, before anything is written or stopped: a typo or a type the zone does not offer
+        # then leaves the VM, its containers and its metadata exactly as they were.
+        if [ "$current" != "$OBS_VM_TYPE" ]; then
+            "$GCLOUD" compute machine-types describe "$OBS_VM_TYPE" --project="$PROJECT" --zone="$ZONE" \
+                --format='value(name)' >/dev/null
+        fi
         # Settings are read at boot: write them, then stop and start (a clean shutdown keeps Prometheus' data).
         # OBS_VM_TYPE also applies here: the machine type can only change while the VM is stopped.
         "$GCLOUD" compute instances add-metadata "$OBS_VM" --project="$PROJECT" --zone="$ZONE" \
             --metadata="$metadata" --metadata-from-file=startup-script="$startup"
         "$GCLOUD" compute instances add-tags "$OBS_VM" --project="$PROJECT" --zone="$ZONE" --tags="$OBS_VM_TAG"
-        # Check the new type before stopping, so a typo or a type the zone does not offer leaves the VM running.
-        if [ "$current" != "$OBS_VM_TYPE" ]; then
-            "$GCLOUD" compute machine-types describe "$OBS_VM_TYPE" --project="$PROJECT" --zone="$ZONE" \
-                --format='value(name)' >/dev/null
-        fi
         "$GCLOUD" compute instances stop "$OBS_VM" --project="$PROJECT" --zone="$ZONE" --quiet
-        if [ "$current" != "$OBS_VM_TYPE" ] &&
-            ! "$GCLOUD" compute instances set-machine-type "$OBS_VM" --project="$PROJECT" --zone="$ZONE" \
-                --machine-type="$OBS_VM_TYPE"; then
-            # Still fails (quota, capacity): start it again as it was, rather than leave monitoring down.
-            "$GCLOUD" compute instances start "$OBS_VM" --project="$PROJECT" --zone="$ZONE" --quiet
-            echo "could not change $OBS_VM to $OBS_VM_TYPE; restarted it as $current" >&2
+        local vm=("$OBS_VM" --project="$PROJECT" --zone="$ZONE")
+        if [ "$current" != "$OBS_VM_TYPE" ]; then
+            # Zone capacity and CPU quota are usually enforced at start, not here, so both steps fall back to the
+            # old type: monitoring must not stay down because of a machine-type change.
+            if "$GCLOUD" compute instances set-machine-type "${vm[@]}" --machine-type="$OBS_VM_TYPE" &&
+                "$GCLOUD" compute instances start "${vm[@]}" --quiet; then
+                return 0
+            fi
+            echo "could not run $OBS_VM as $OBS_VM_TYPE; returning it to $current" >&2
+            "$GCLOUD" compute instances set-machine-type "${vm[@]}" --machine-type="$current" || true
+            "$GCLOUD" compute instances start "${vm[@]}" --quiet
             exit 1
         fi
-        "$GCLOUD" compute instances start "$OBS_VM" --project="$PROJECT" --zone="$ZONE" --quiet
+        # Same type: one retry after a pause covers a transient start failure.
+        "$GCLOUD" compute instances start "${vm[@]}" --quiet ||
+            { sleep 30; "$GCLOUD" compute instances start "${vm[@]}" --quiet; }
     else
         "$GCLOUD" compute instances create "$OBS_VM" --project="$PROJECT" --zone="$ZONE" \
             --machine-type="$OBS_VM_TYPE" --image-family=cos-stable --image-project=cos-cloud \

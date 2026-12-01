@@ -254,7 +254,14 @@ Akses: VM tidak punya IP publik. Prometheus dan Alertmanager tidak punya autenti
 tcp 9090 dan 9093 hanya dari *network tag* `sippolusi-grafana` (Direct VPC egress Grafana), dan
 `sippolusi-observability-deny-internal` (prioritas 1000) menolak semua lalu lintas lain dari 10.128.0.0/9, yang tanpa
 itu dibuka `default-allow-internal`. stackdriver_exporter dan blackbox_exporter hanya mendengarkan 127.0.0.1.
-`OBS_VM_TYPE` berlaku juga untuk VM yang sudah ada: `deploy.sh observability-vm` mengganti tipe mesin saat VM berhenti.
+`OBS_VM_TYPE` berlaku juga untuk VM yang sudah ada: `deploy.sh observability-vm` memeriksa tipe itu sebelum menulis
+apa pun, menggantinya saat VM berhenti, dan mengembalikan tipe lama bila VM gagal dinyalakan dengan tipe baru.
+
+Bila secret Alertmanager tidak dapat dibaca saat *boot* (selain 404 untuk secret yang memang tidak ada), atau
+`alertmanager-config` ada tanpa `alertmanager-smtp-password`, Alertmanager tidak dijalankan (tidak ada *fallback* diam-diam
+ke konfigurasi tanpa email): Grafana menampilkannya mati, alasannya ada di log *boot*, dan *timer* systemd
+`sippolusi-alertmanager-retry` mengulang langkah itu setiap 5 menit sampai berhasil. Pemulihan manual:
+`OBS_IMAGE_TAG=<tag> scripts/gcp/deploy.sh observability-vm`.
 
 ## Lihat juga
 
