@@ -44,6 +44,13 @@ chown 65534:65534 "$STATE/prometheus" "$STATE/alertmanager"   # the images run a
 chmod 700 "$SECRETS"
 chmod 755 "$SECRETS/alertmanager" "$SECRETS/smtp"
 
+# Container-Optimized OS drops every inbound connection except SSH in its host firewall (iptables INPUT). Open the two
+# ports Grafana reads; the VPC firewall rules decide who may reach them, and the exporters stay on 127.0.0.1.
+for port in 9090 9093; do
+    iptables -C INPUT -p tcp --dport "$port" -j ACCEPT 2>/dev/null ||
+        iptables -A INPUT -p tcp --dport "$port" -j ACCEPT
+done
+
 # /root is read-only on Container-Optimized OS; docker reads its credential helper config from $HOME.
 export HOME="$STATE/home"
 docker-credential-gcr configure-docker --registries="${REGISTRY%%/*}" >/dev/null
