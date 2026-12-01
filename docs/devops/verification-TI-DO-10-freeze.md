@@ -81,7 +81,15 @@ Pemeriksaan isi berkas (23.327 bita):
   `scripts/gcp/observability-vm/startup.sh`, kode keluar 1.
 - PR ini mengubah `scripts/gcp/` bersama `CHANGELOG.md`, jadi lolos.
 
-## 5. Keterbatasan
+## 5. Build frontend yang dapat direproduksi
+
+`src/frontend/Dockerfile` kini menyalin `package-lock.json` dan memakai `npm ci`:
+- `npm ci` atas `package.json` dan `package-lock.json` di folder terpisah: 84 paket terpasang, jadi *lockfile* sesuai
+  dengan `package.json`;
+- `docker build src/frontend` (tahap `build` dan image akhir) berhasil; di dalam image `rollup` 4.64.0 (versi yang
+  dikunci, bukan 4.69.2 yang membuat *deploy* `349f163` gagal), dan `dist/` terbentuk.
+
+## 6. Keterbatasan
 
 - Runbook pemulihan penuh tidak dijalankan ulang dari nol: itu akan menghapus dan membuat ulang sumber daya produksi.
   Setiap langkahnya sudah pernah dijalankan dengan perintah yang sama:
