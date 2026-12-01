@@ -65,11 +65,12 @@ Google's proxy. The gateway takes the client address from:
    GCP the token is the Secret Manager secret `gateway-proxy-token`, given to
    both services; unset, the gateway generates a random one at start, so the
    header is never trusted by accident.
-2. Otherwise the last `X-Forwarded-For` entry, through NGINX's `real_ip`
-   (`real_ip_recursive off`). Cloud Run's front end, and Railway's edge, append
-   the address of the peer that connected to them, so a caller can add entries
-   to the left but cannot change the last one.
-3. Without a valid `X-Forwarded-For`, the TCP peer.
+2. Otherwise the last entry of `GATEWAY_CLIENT_ADDRESS_HEADER`, through
+   NGINX's `real_ip` (`real_ip_recursive off`). With the default
+   `X-Forwarded-For`, Cloud Run's front end appends the address of the peer that
+   connected to it, so a caller can add entries to the left but cannot change
+   the last one.
+3. Without a valid value in that header, the TCP peer.
 
 `X-Real-IP` is no longer read on Cloud Run. Until 1 December 2026 it was
 trusted from any peer, which on Cloud Run let any caller pick a fresh bucket by

@@ -29,10 +29,11 @@ server {
         # The gateway rate-limits per browser (PNF-05). Its last X-Forwarded-For entry would be this service, so pass
         # the browser address with the shared GATEWAY_PROXY_TOKEN, which the gateway checks before trusting it. These
         # replace any copy the browser sent; with an empty token the token header is not sent and the gateway keys on
-        # its own X-Forwarded-For instead. X-Real-IP is cleared so a browser's copy never reaches the gateway.
+        # its own client-address header instead. X-Real-IP carries the browser address too (never a browser's own
+        # copy): a gateway in X-Real-IP mode (Railway) keys on it, one in X-Forwarded-For mode (Cloud Run) ignores it.
         proxy_set_header X-Sippolusi-Client-IP $remote_addr;
         proxy_set_header X-Sippolusi-Proxy-Token "${GATEWAY_PROXY_TOKEN}";
-        proxy_set_header X-Real-IP "";
+        proxy_set_header X-Real-IP $remote_addr;
     }
 
     location / {

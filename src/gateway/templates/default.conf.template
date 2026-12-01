@@ -6,10 +6,6 @@
 #                          POST /v1/geocode/search and /reverse)
 #   NGINX_LOCAL_RESOLVERS  DNS servers from /etc/resolv.conf (image entrypoint)
 
-# Room for a key of up to 128 characters (GATEWAY_PROXY_TOKEN, below) in every map's hash. It must come before the
-# first map, which would otherwise fix the default size.
-map_hash_bucket_size 256;
-
 # A 504 whose upstream connection was never opened (connect timeout) means the
 # service cannot be reached, e.g. it stopped and its old address is still in
 # the resolver cache: answer 502 upstream_unavailable, not a timeout (TI-SE-10,
@@ -24,9 +20,10 @@ map $upstream_connect_time $upstream_not_connected {
 # every caller would share one bucket. The address comes from two places instead:
 # - X-Sippolusi-Client-IP, only when X-Sippolusi-Proxy-Token equals GATEWAY_PROXY_TOKEN. Our frontend sends both:
 #   it proxies the browser's API calls, so the last X-Forwarded-For entry here would be the frontend itself.
-# - Otherwise the last X-Forwarded-For entry. Cloud Run's front end (and Railway's edge) appends the address of the
-#   peer that connected to it, so a caller can add entries to the left but cannot change the last one.
-# - Without a valid X-Forwarded-For (a direct local call), the TCP peer.
+# - Otherwise the last entry of GATEWAY_CLIENT_ADDRESS_HEADER (below). With the default X-Forwarded-For, Cloud Run's
+#   front end appends the address of the peer that connected to it, so a caller can add entries to the left but
+#   cannot change the last one.
+# - Without a valid value in that header (a direct local call), the TCP peer.
 # X-Real-IP is no longer read: no proxy in front of the gateway on Cloud Run sets or strips it, so any caller could
 # pick a fresh bucket with it (found 1 December 2026, issue #111). Locally (compose) a caller can still send its own
 # X-Forwarded-For, which the tests use. Do not put a CDN or load balancer in front of the gateway without revisiting
