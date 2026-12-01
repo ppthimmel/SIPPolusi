@@ -1,4 +1,4 @@
-"""Registered PM2.5 IDW correction and NO2 LightGBM/XGBoost → grid → EdgeWeight."""
+"""PM2.5 IDW (or a registered model) and NO2 LightGBM/XGBoost → grid → EdgeWeight."""
 
 from __future__ import annotations
 
@@ -15,7 +15,8 @@ import pandas as pd
 from contracts import JAKARTA_BBOX, EdgeWeight, RunSummary, TimeWindow
 from log_config import log_event
 from spatial_model.inference.aggregate import aggregate_grid_to_edges, edge_cell_pieces, grid_spec_id
-from spatial_model.inference.confidence import confidence_distribution, estimate_confidence
+from spatial_model.inference.confidence import confidence_distribution, grid_confidence, policy_identity
+from spatial_model.inference.runtime import is_idw_source
 from spatial_model.data.grid import GridSpec
 from spatial_model.models.idw import idw_model_version
 from spatial_model.configs import load_idw_settings
@@ -95,7 +96,7 @@ def run_downscale_inference(
     policy_identity = json.dumps(dict(graph=graph_version, trace_version=TRACE_VERSION,
                                       confidence=CONFIDENCE_POLICY), sort_keys=True)
     resolved_version += "-" + hashlib.sha256(policy_identity.encode()).hexdigest()[:12]
-    estimation_source = "idw" if all(m["source"] == "idw" for m in model_metadata.values()) else "hybrid"
+    estimation_source = "idw" if all(is_idw_source(m["source"]) for m in model_metadata.values()) else "hybrid"
     background_source = None
     reasons = {p: m["fallback_reason"] for p, m in model_metadata.items() if m.get("fallback_reason")}
     fallback_reason = json.dumps(reasons) if reasons else None
@@ -118,8 +119,10 @@ def run_downscale_inference(
                               input_fingerprint=input_fingerprint)
 
     t = time.perf_counter()
-    # Conservative provisional confidence for both models and fallback.
-    grid["confidence_score"] = estimate_confidence(grid["nearest_station_m"].to_numpy(), estimation_source="idw")
+    # Held-out error per pollutant, source and distance band; the road score is the lower of the two.
+    scores = grid_confidence(grid, settings)
+    grid["confidence_score"] = scores["combined"]
+    confidence_by_pollutant = {p: confidence_distribution(scores[p]) for p in ("pm25", "no2")}
     timings["grid_s"] = time.perf_counter() - t
 
     t = time.perf_counter()
@@ -167,7 +170,8 @@ def run_downscale_inference(
     )
     if artifact_dir is not None:
         summary.artifacts = _write_artifacts(pathlib.Path(artifact_dir), summary, time_window, spec, ground_truth,
-                                             grid, pieces, weights, missing, settings, timings)
+                                             grid, pieces, weights, missing, settings, timings,
+                                             confidence_by_pollutant)
     summary.duration_s = round(time.perf_counter() - started, 3)
     log.info("run %s: %d EdgeWeight, cakupan %.4f, sumber %s", run_id, len(weights), coverage, estimation_source)
     return summary
@@ -189,7 +193,8 @@ def _pieces(edge_ids, coords, index, spec: GridSpec, graph_version: str, cache_d
 
 def _write_artifacts(out: pathlib.Path, summary: RunSummary, time_window: TimeWindow, spec: GridSpec,
                      ground_truth: pd.DataFrame, grid: pd.DataFrame, pieces: pd.DataFrame,
-                     weights: pd.DataFrame, missing: pd.DataFrame, settings: dict, timings: dict) -> dict:
+                     weights: pd.DataFrame, missing: pd.DataFrame, settings: dict, timings: dict,
+                     confidence_by_pollutant: dict | None = None) -> dict:
     """Artefak penelusuran: EdgeWeight → model, input waktu, dan sel grid sumber."""
     from spatial_model.data.observations import sha256_file
     from spatial_model.evaluation.idw.run import code_version
@@ -215,7 +220,7 @@ def _write_artifacts(out: pathlib.Path, summary: RunSummary, time_window: TimeWi
                   "estimation_source": summary.estimation_source, "fallback_reason": summary.fallback_reason,
                   "idw": {"power": settings["power"], "neighbors": settings["neighbors"],
                           "config_sha256": settings["config_sha256"]},
-                  "confidence": {"formula": "c_max * exp(-d / L)", "c_max_idw": 0.39, "length_scale_m": 3000.0}},
+                  "confidence": policy_identity()},
         "graph_version": summary.graph_version,
         "grid_spec": spec.as_dict(),
         "grid_spec_id": grid_spec_id(spec),
@@ -225,7 +230,8 @@ def _write_artifacts(out: pathlib.Path, summary: RunSummary, time_window: TimeWi
                   "ground_truth_sha256": _sha256_frame(ground_truth)},
         "output": {"edge_weights": int(len(weights)), "edges_without_estimate": int(len(missing)),
                    "coverage_ratio": summary.coverage_ratio, "rows_written": summary.rows_written,
-                   "confidence_distribution": summary.confidence_distribution},
+                   "confidence_distribution": summary.confidence_distribution,
+                   "confidence_grid_by_pollutant": confidence_by_pollutant or {}},
         "files": hashes,
         "code": code_version(),
         "durations_s": {k: round(v, 3) for k, v in timings.items()},

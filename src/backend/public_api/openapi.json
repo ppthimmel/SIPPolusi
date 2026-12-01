@@ -263,8 +263,12 @@
                           "route_policy": "4"
                         },
                         "estimation": {
-                          "source": "idw",
-                          "fallback_pollutants": []
+                          "source": "hybrid",
+                          "fallback_pollutants": [],
+                          "pollutant_sources": {
+                            "pm25": "idw_p1_all",
+                            "no2": "idw_xgboost_residual"
+                          }
                         },
                         "solver": "http",
                         "comparison": {
@@ -391,8 +395,12 @@
                           "route_policy": "astar-baseline"
                         },
                         "estimation": {
-                          "source": "idw",
-                          "fallback_pollutants": []
+                          "source": "hybrid",
+                          "fallback_pollutants": [],
+                          "pollutant_sources": {
+                            "pm25": "idw_p1_all",
+                            "no2": "idw_xgboost_residual"
+                          }
                         },
                         "solver": "baseline",
                         "comparison": {
@@ -2131,13 +2139,28 @@
             "type": "array",
             "title": "Fallback Pollutants",
             "description": "Polutan yang estimasinya berasal dari fallback IDW karena model downscaling terdaftar tidak dapat dipakai"
+          },
+          "pollutant_sources": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "pm25",
+                "no2"
+              ]
+            },
+            "type": "object",
+            "title": "Pollutant Sources",
+            "description": "Metode estimasi per polutan. idw, idw_p1_all, idw_p2_k8 (idw_p<power>_<k|all>) = interpolasi sensor darat saja; lainnya (idw_xgboost_residual, lightgbm, xgboost, idw_stgnn_residual) = model downscaling. Kosong bila cache tidak mencatatnya. Metode IDW tanpa fallback_reason adalah metode yang dikonfigurasi, bukan fallback"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "source",
-          "fallback_pollutants"
+          "fallback_pollutants",
+          "pollutant_sources"
         ],
         "title": "Estimation"
       },

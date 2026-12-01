@@ -167,7 +167,11 @@ Nilai hilang berbeda dari nol.
 Ruas dipotong pada batas sel. Konsentrasi ruas adalah `Σ(length × concentration) / Σ(length)` atas
 potongan dengan nilai tersedia. Indeks paparan dihitung sesudah agregasi. `model_metadata` merekam
 sumber, versi dan alasan fallback per polutan; identitas cache mengikat input, model, grid dan graf.
-Confidence bersifat provisional dan dibatasi 0,39 sampai kalibrasi tersedia.
+Confidence mengikuti galat LOSO per polutan, sumber estimasi, dan pita jarak ke sensor terdekat
+(`configs/confidence.json`, `inference/confidence.py`); skor sel adalah minimum kedua polutan. Ambang
+kategori masih provisional ([kalibrasi](../../../docs/experiments/confidence-calibration-ds-v0.4.0/README.md)).
+PM2.5 dihitung di Worker sebagai IDW p = 1 seluruh stasiun (`SPATIAL_PM25_VERSION=idw-p1-k0`, default);
+`production` memakai bundle ST-GNN terdaftar.
 
 Setiap penulisan cache wajib menyimpan trace di PostgreSQL: `inference_run`,
 `grid_prediction`, dan potongan ruas–sel, dengan tautan `EdgeWeight.trace_run_id`. Potongan hanya

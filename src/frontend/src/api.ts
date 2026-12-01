@@ -14,6 +14,7 @@ import type {
   Place,
   PlaceSearchResult,
   Point,
+  Pollutant,
   RouteMetadata,
   RouteRequest,
   RouteResponse,
@@ -247,6 +248,12 @@ export function parseRouteResponse(body: unknown): RouteResponse {
   const version = parseModelVersion(meta.model_version);
   const estimation = isObj(meta.estimation) ? meta.estimation : {};
   const fallbackPollutants = Array.isArray(estimation.fallback_pollutants) ? estimation.fallback_pollutants : [];
+  const perPollutant = isObj(estimation.pollutant_sources) ? estimation.pollutant_sources : {};
+  const pollutantSources: Partial<Record<Pollutant, string>> = {};
+  for (const p of ["pm25", "no2"] as const) {
+    const s = str(perPollutant[p]);
+    if (s) pollutantSources[p] = s;
+  }
 
   const metadata: RouteMetadata = {
     requestId: str(meta.request_id),
@@ -257,6 +264,7 @@ export function parseRouteResponse(body: unknown): RouteResponse {
     downscalingVersion: version.downscaling,
     estimationSource: str(estimation.source),
     downscalingFallback: (["pm25", "no2"] as const).filter((p) => fallbackPollutants.includes(p)),
+    pollutantSources,
     routePolicyVersion: version.routePolicy,
     graphVersion: str(meta.graph_version),
     deltaTravelTimeMin: num(delta.delta_travel_time_min),
