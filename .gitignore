@@ -227,3 +227,7 @@ docs/experiments/ds-v0.1.0.zip
 
 # Local model packages for the local registry (docs/devops/local-railway-parity.md)
 .local-models/
+
+# Frontend uses npm only (package-lock.json, npm ci in src/frontend/Dockerfile); other lockfiles would drift from it.
+src/frontend/pnpm-lock.yaml
+src/frontend/yarn.lock

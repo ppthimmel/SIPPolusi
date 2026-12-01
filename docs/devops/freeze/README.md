@@ -1,7 +1,8 @@
 # Pembekuan konfigurasi (TI-DO-10)
 
 Konfigurasi final SIPPolusi di GCP dibekukan pada **1 Desember 2026, 08.51 UTC**, untuk penyerahan proyek dan
-reproduksibilitas penelitian (issue #33).
+reproduksibilitas penelitian (issue #33). `generated_at` di snapshot adalah 09.16 UTC: berkas itu ditulis ulang
+setelah review PR #130 dan hanya nama satu kolom yang berubah (`secret_mounts` menjadi `volume_mounts`).
 
 | Berkas | Isi |
 |---|---|
