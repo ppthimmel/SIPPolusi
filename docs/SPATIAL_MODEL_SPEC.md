@@ -61,7 +61,11 @@ digabung), jadi confidence tidak naik terhadap jarak; di luar jarak terkalibrasi
 diagregasi berbobot panjang ke ruas. Nilai ini indikator galat rata-rata, bukan probabilitas kebenaran.
 Antarmuka pengguna harus menjelaskan sifat estimasi dan kategori confidence; tidak boleh menyebut adanya
 penalti AOD. Respons rute membawa `estimation.pollutant_sources` (metode per polutan) agar antarmuka dapat
-menyebut bahwa PM2.5 berasal dari interpolasi sensor darat saja meskipun sumber gabungannya `hybrid`. Dokumen
+menyebut bahwa PM2.5 berasal dari interpolasi sensor darat saja meskipun sumber gabungannya `hybrid`. Metode itu
+dihitung dari semua ruas berestimasi pada subgraf permintaan dan sel grid yang dilaluinya, bukan dari satu baris
+time window: `mixed` bila model dan IDW sama-sama dipakai, `mixed_idw` bila hanya beberapa varian IDW. Model PM2.5
+terdaftar yang memilih epoch nol (IDW murni) diberi nama dan kalibrasi IDW miliknya sendiri (p=2 k=8), bukan
+parameter fallback. Dokumen
 Desain Word (Tabel 3.8, UT-SDM-06) sudah diperbarui sesuai kebijakan ini.
 Verifikasi tampilan frontend berada di ruang lingkup frontend, bukan bukti penyelesaian TI-AI-05.
 

@@ -72,8 +72,9 @@ def estimation_summary(estimation_sources: dict[str, int], fallback: tuple[str, 
     source: the subgraph's single estimation_source (idw = interpolation of ground
     sensors only; stgnn or hybrid = the downscaling model took part), "mixed" when
     the edges disagree, null when the cache did not record it. pollutant_sources:
-    the method of each pollutant (e.g. pm25 idw_p1_all, no2 idw_xgboost_residual),
-    which "hybrid" alone does not tell."""
+    the method of each pollutant over the request subgraph's estimated edges (e.g. pm25
+    idw_p1_all, no2 idw_xgboost_residual; mixed = model and IDW, mixed_idw = IDW
+    variants only), which "hybrid" alone does not tell."""
     known = set(estimation_sources) - {"unknown"}
     if len(estimation_sources) == 1 and known:
         source = known.pop()

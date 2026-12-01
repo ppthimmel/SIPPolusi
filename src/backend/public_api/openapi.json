@@ -4,7 +4,7 @@
     "title": "SIPPolusi Public API",
     "description": "Kontrak publik SIPPolusi, diakses lewat API Gateway (`https://<gateway>/v1/...`).\n\n- **Koordinat** selalu [lon, lat] WGS 84 (`urn:ogc:def:crs:OGC::CRS84`, RFC 7946). Respons GeoJSON\n  menyatakannya di `metadata.crs` dan `metadata.coordinate_order`.\n- **Satuan** setiap metrik numerik ada di `metadata.units` (menit, meter, indeks·menit, µg·min/m³, µg/m³).\n- **Galat** memakai skema seragam `{\"error\": {\"code\", \"message\", \"request_id\", \"reason\"?}}` dengan kode\n  pada Tabel 3.16. 429, 502, dan 504 dihasilkan API Gateway.\n- **Batas ukuran body** 16 KiB (413 `payload_too_large`).\n- Setiap respons membawa header `X-Request-ID` untuk penelusuran log.\n\nData jalan dan tempat © OpenStreetMap contributors, ODbL (https://www.openstreetmap.org/copyright).\n",
     "version": "1.2.0",
-    "x-generator": "fastapi 0.162.0"
+    "x-generator": "fastapi 0.165.0"
   },
   "paths": {
     "/v1/routes": {
@@ -2152,7 +2152,7 @@
             },
             "type": "object",
             "title": "Pollutant Sources",
-            "description": "Metode estimasi per polutan. idw, idw_p1_all, idw_p2_k8 (idw_p<power>_<k|all>) = interpolasi sensor darat saja; lainnya (idw_xgboost_residual, lightgbm, xgboost, idw_stgnn_residual) = model downscaling. Kosong bila cache tidak mencatatnya. Metode IDW tanpa fallback_reason adalah metode yang dikonfigurasi, bukan fallback"
+            "description": "Metode estimasi per polutan. idw, idw_p1_all, idw_p2_k8 (idw_p<power>_<k|all>) = interpolasi sensor darat saja; lainnya (idw_xgboost_residual, lightgbm, xgboost, idw_stgnn_residual) = model downscaling. Kosong bila cache tidak mencatatnya. Dihitung dari semua ruas berestimasi pada subgraf permintaan dan sel grid yang dilaluinya, bukan dari satu ruas: mixed = model downscaling dan IDW sama-sama dipakai; mixed_idw = beberapa varian IDW, semuanya hanya sensor darat. Polutan di fallback_pollutants gagal memakai modelnya untuk seluruh run; idw tanpa polutan itu di fallback_pollutants berarti metode yang dikonfigurasi, atau sel di luar jangkauan model terdaftar"
           }
         },
         "additionalProperties": false,
