@@ -101,10 +101,11 @@ Cloud Run, per request dan berskala ke nol. Rinciannya, termasuk biaya, di
 [`docs/devops/observability-gcp.md`](../../docs/devops/observability-gcp.md).
 
 `observability-setup` idempoten dan membuat IP internal VM (`observability-vm-ip`), Cloud NAT, subnet Grafana
-`observability-grafana` (10.93.0.0/26), serta aturan *firewall*
-`sippolusi-observability-allow-grafana` dan `sippolusi-observability-deny-internal`. Proyek yang disiapkan sebelum
-1 Desember 2026 harus menjalankannya ulang sebelum `deploy.sh observability`; tanpa itu `deploy.sh grafana` gagal karena
-IP internal VM belum ada.
+`observability-grafana` (10.93.0.0/26), serta aturan *firewall* `sippolusi-observability-allow-grafana` (sumber subnet
+itu) dan `sippolusi-observability-deny-internal`. Setiap proyek harus menjalankannya ulang sekali setelah PR #129,
+termasuk yang menjalankannya dari #128 pada 1 Desember 2026 (aturan *allow* versi itu memakai *network tag* dan
+subnet Grafana belum ada), sebelum `deploy.sh observability`; tanpa itu `deploy.sh grafana` gagal karena subnet atau IP
+internal VM belum ada.
 
 Image diberi tag commit asalnya, sehingga revisi yang berjalan dapat ditelusuri ke kode; `deploy.sh observability`
 menolak berjalan tanpa `OBS_IMAGE_TAG`. Jalankan dari *working tree* yang bersih pada commit yang sudah di-*push*.
