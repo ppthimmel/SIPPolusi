@@ -31,11 +31,16 @@ record a ticket's result on a given date. They are kept as history and are not u
 | Geocoding | [ti-se-12/README.md](ti-se-12/README.md) | |
 | End-to-end tests | [../tests/e2e/README.md](../tests/e2e/README.md) | [ti-se-10/LAPORAN.md](ti-se-10/LAPORAN.md), [ti-se-11/VERIFICATION.md](ti-se-11/VERIFICATION.md) |
 
-## Frontend
+## Usability evaluation
 
 | Topic | Document |
 |---|---|
 | Usability testing and route comparison (#114) | [HASIL_USABILITY_TESTING.md](HASIL_USABILITY_TESTING.md), [EVALUASI_MODEL_RUTE_USABILITY.md](EVALUASI_MODEL_RUTE_USABILITY.md) |
+
+## Frontend
+
+| Topic | Document |
+|---|---|
 | States, errors, legends (TI-SE-09) | [ti-se-09/README.md](ti-se-09/README.md) |
 | Place search (TI-SE-12) | [ti-se-12/README.md](ti-se-12/README.md) |
 | GPS navigation (TI-SE-13) | [ti-se-13/README.md](ti-se-13/README.md) |
