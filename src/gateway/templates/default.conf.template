@@ -24,7 +24,7 @@ map $upstream_connect_time $upstream_not_connected {
 #   front end appends the address of the peer that connected to it, so a caller can add entries to the left but
 #   cannot change the last one.
 # - Without a valid value in that header (a direct local call), the TCP peer.
-# X-Real-IP is no longer read: no proxy in front of the gateway on Cloud Run sets or strips it, so any caller could
+# On Cloud Run, X-Real-IP is no longer read: no proxy in front of the gateway there sets or strips it, so any caller could
 # pick a fresh bucket with it (found 1 December 2026, issue #111). Locally (compose) a caller can still send its own
 # X-Forwarded-For, which the tests use. Do not put a CDN or load balancer in front of the gateway without revisiting
 # this: the last entry would then be the CDN.
