@@ -1,0 +1,148 @@
+# Laporan usability testing SIPPolusi
+
+**Issue:** [#114](https://github.com/ppthimmel/SIPPolusi/issues/114)  
+**Pelaksanaan:** 29–30 November 2026  
+**Rekap:** 1 Desember 2026  
+**Sampel:** 4 peserta
+
+## Ringkasan
+
+Empat peserta menyelesaikan UTL-01 tanpa bantuan (4/4 atau 100%), melampaui target ≥80%.
+Rata-rata System Usability Scale (SUS) adalah 90/100, melampaui target ≥68.
+UTL-02 mempunyai penyelesaian tanpa bantuan paling rendah (2/4). Pada UTL-05 yang
+dilaksanakan, peserta diminta menjelaskan keyakinan terhadap estimasi berdasarkan informasi pada layar.
+Pengujian ini **tidak membuktikan** pemahaman atas kondisi data tidak mutakhir atau fallback.
+
+Temuan ini bersifat deskriptif untuk empat peserta pejalan kaki dan kondisi yang diuji.
+Status dan waktu berasal dari catatan assessor. Detail sebagian bantuan belum tercatat.
+
+## Tujuan, peserta, dan pelaksanaan
+
+Pengujian menilai kemampuan peserta mencari rute rendah paparan, memahami perbandingan,
+menggunakan preferensi dan heatmap, memahami informasi keyakinan estimasi, dan memulihkan
+diri dari kesalahan masukan. Target rekrutmen adalah 5 peserta, terealisasi 4.
+Seluruh peserta aktif berjalan di luar ruangan di Jakarta dalam satu bulan terakhir.
+Keempatnya melaporkan berjalan hampir setiap hari dan menggunakan Google Maps.
+Tujuan perjalanan yang dilaporkan mencakup transportasi umum, keperluan sehari-hari,
+olahraga atau rekreasi, dan perjalanan kerja. Durasi yang dilaporkan bervariasi:
+dua peserta 10–19 menit, satu kurang dari 10 menit, dan satu bervariasi. Tidak ada
+peserta yang tercatat menggunakan sepeda sebagai moda yang sering digunakan.
+
+Sesi dimoderasi melalui Google Meet. Assessor mencatat karakteristik dan hasil tugas
+melalui form awal; peserta mengisi SUS, pertanyaan kebermanfaatan, dan perbandingan
+alternatif pada form akhir. Spreadsheet dipakai untuk merekap respons, Google Docs
+untuk protokol, dan Google Drive untuk tangkapan layar alternatif. Protokol
+menetapkan tampilan ponsel sebagai antarmuka utama, skenario asal dan tujuan
+yang ditentukan peneliti, serta instruksi tanpa demonstrasi penyelesaian.
+Identitas responden dan jawaban individual tidak disalin ke laporan ini.
+
+Protokol merencanakan versi frontend, model, jaringan jalan, dan konfigurasi yang sama
+di seluruh sesi. Nomor versi atau commit aktual untuk sesi tidak tercatat dalam
+bukti yang tersedia di laporan ini, sehingga kesamaan versi belum dapat diverifikasi.
+
+## Skenario dan hasil tugas
+
+Status adalah yang dicatat assessor: selesai tanpa bantuan, selesai dengan bantuan,
+atau tidak selesai. Persentase tanpa bantuan menggunakan jumlah status yang tercatat
+untuk setiap tugas sebagai pembagi. Waktu diukur dalam detik sejak peserta mulai
+hingga tugas selesai atau dihentikan; waktu dengan bantuan tetap disertakan.
+Q1 dan Q3 dihitung dengan kuartil inklusif Google Sheets, dan IQR = Q3 − Q1.
+
+| ID | Tugas yang diuji | Tanpa bantuan | Dengan bantuan | Tidak selesai | Median detik | Q1–Q3 detik | IQR |
+|---|---|---:|---:|---:|---:|---:|---:|
+| UTL-01 | Mencari dan mengenali rekomendasi rute rendah paparan | 4/4 (100%) | 0/4 | 0/4 | 47,5 | 24,75–67,25 | 42,5 |
+| UTL-02 | Memahami trade-off paparan dan waktu antar-rute | 2/4 (50%) | 2/4 | 0/4 | 101,5 | 86,75–110,5 | 23,75 |
+| UTL-03 | Mengubah preferensi dan mencari ulang | 4/4 (100%) | 0/4 | 0/4 | 79 | 63,25–89,75 | 26,5 |
+| UTL-04 | Membuka dan memanfaatkan heatmap | 3/4 (75%) | 1/4 | 0/4 | 37 | 28–41,25 | 13,25 |
+| UTL-05 | Memahami keyakinan estimasi dari informasi pada layar | 3/4 (75%) | 1/4 | 0/4 | 67,5 | 46–96 | 50 |
+| UTL-06 | Memulihkan diri dari kesalahan masukan tujuan | 3/4 (75%) | 1/4 | 0/4 | 137 | 97,5–162,5 | 65 |
+
+Setiap tugas memiliki empat status dan empat waktu. Target UTL-01 ≥80% **tercapai**
+berdasarkan 4/4 peserta tanpa bantuan. Penyelesaian tanpa bantuan tidak berarti bebas
+dari kesalahan: pada UTL-02 satu peserta awalnya salah membaca arah trade-off dan
+memperbaikinya sendiri.
+
+### Kesalahan dan bantuan yang tercatat
+
+| Tugas | Peserta dengan catatan kesalahan | Ringkasan kesalahan | Status dengan bantuan | Ringkasan bantuan |
+|---|---:|---|---:|---|
+| UTL-01 | 0 | Tidak ada catatan | 0 | — |
+| UTL-02 | 2 | Salah membaca arah trade-off lalu pulih sendiri; terlalu fokus pada peta dan melewatkan drawer | 2 | Satu catatan mengarahkan ke informasi di drawer; rincian bantuan lainnya tidak tercatat |
+| UTL-03 | 0 | Tidak ada catatan | 0 | — |
+| UTL-04 | 0 | Tidak ada catatan | 1 | Petunjuk untuk memperkecil zoom dan menggeser peta |
+| UTL-05 | 0 | Tidak ada catatan | 1 | Petunjuk lokasi informasi di drawer |
+| UTL-06 | 1 | Kurang memahami pesan kesalahan | 1 | Penjelasan batas cakupan area Jakarta |
+
+Jumlah pada kolom kesalahan adalah jumlah peserta dengan catatan, bukan jumlah kejadian.
+Tanda kosong atau '-' pada sumber berarti tidak ada rincian yang tercatat, bukan bukti
+bahwa tidak ada kesalahan atau bantuan. Hasil UTL-05 dibatasi pada informasi keyakinan
+estimasi yang diperlihatkan. Kondisi fallback dan data belum mutakhir yang tercantum
+dalam rancangan awal masih perlu diuji secara terpisah.
+
+## SUS dan kebermanfaatan informasi
+
+SUS terdiri dari 10 butir skala 1–5. Untuk butir ganjil, kontribusi = respons − 1;
+untuk butir genap, kontribusi = 5 − respons. Jumlah kontribusi dikalikan 2,5.
+Empat skor adalah 80; 90; 92,5; dan 97,5, dengan rata-rata **90/100**.
+Target rata-rata ≥68 **tercapai** untuk sampel ini.
+
+| Aspek kebermanfaatan | Distribusi skor 1–5 | Median | Rata-rata |
+|---|---|---:|---:|
+| Perbandingan rute | 1: 0; 2: 1; 3: 0; 4: 2; 5: 1 | 4 | 3,75 |
+| Heatmap | 1: 0; 2: 0; 3: 0; 4: 0; 5: 4 | 5 | 5 |
+| Confidence score dan trade-off waktu–paparan | 1: 0; 2: 0; 3: 1; 4: 1; 5: 2 | 4,5 | 4,25 |
+
+Pertanyaan terakhir menggabungkan confidence score dan trade-off, sehingga penilaian
+untuk kedua informasi tidak dapat dipisahkan. Jawaban terbuka menyoroti kegunaan
+visualisasi heatmap dan perbandingan paparan. Masukan lain mencakup pemilihan lokasi,
+pencarian nama tempat, dan kebutuhan perjalanan multimoda. Masukan tersebut merupakan
+umpan balik peserta pada versi yang diuji, bukan pernyataan bahwa kemampuan tersebut
+tidak tersedia pada versi repository saat ini.
+
+## Perbandingan weighted A* dan MORL
+
+Evaluasi konfigurasi menggunakan dua tangkapan layar berlabel netral. Setiap peserta
+menilai kedua alternatif, dengan urutan diseimbangkan: dua melihat WAS lebih dahulu,
+dua melihat MORL lebih dahulu. Titik awal, titik akhir, dan time window sama.
+[Catatan perubahan evaluasi](EVALUASI_MODEL_RUTE_USABILITY.md) mendeskripsikan
+rancangan dua solver dengan data polusi dan acuan pembanding yang sama.
+Dibanding rancangan awal tiga konfigurasi, evaluasi yang dilaksanakan difokuskan pada
+weighted A* (WAS) sebagai baseline dan MORL.
+
+| Penilaian | WAS | MORL |
+|---|---:|---:|
+| Rata-rata kebermanfaatan informasi (1–5) | 5,00 | 4,75 |
+| Rata-rata penerimaan trade-off (1–5) | 5,00 | 4,25 |
+| Dipilih sebagai alternatif paling bermanfaat | 3/4 | 1/4 |
+
+Pada skenario yang ditampilkan, WAS menghasilkan trade-off yang lebih disukai oleh
+mayoritas peserta. Pilihan ini merupakan penilaian terhadap alternatif yang ditampilkan,
+bukan bukti bahwa WAS selalu unggul untuk semua pasangan asal–tujuan, waktu, preferensi,
+atau populasi. Penilaian dua alternatif berasal dari peserta yang sama dan tidak
+diperlakukan sebagai sampel independen. Dengan empat peserta, hasil dilaporkan secara
+deskriptif tanpa klaim signifikansi statistik.
+
+## Tindak lanjut yang disarankan
+
+1. Evaluasi keterlihatan drawer dan penjelasan perbedaan waktu serta paparan, terutama
+   karena dua peserta UTL-02 membutuhkan bantuan.
+2. Tinjau pesan kesalahan dan petunjuk pemulihan untuk titik di luar cakupan atau yang
+   tidak dapat dipetakan ke jaringan jalan, lalu uji kembali.
+3. Lakukan skenario terpisah untuk pemahaman data tidak mutakhir dan fallback.
+4. Pada pengujian berikutnya, catat versi frontend dan backend, model serta konfigurasi
+   yang digunakan, dan isi detail setiap bantuan untuk memudahkan reproduksi.
+5. Perluas jumlah dan ragam partisipan serta pasangan perjalanan sebelum menarik
+   kesimpulan umum tentang pengguna atau perbandingan solver.
+
+## Sumber dan keterbatasan akses
+
+- [Protokol dan skenario](https://docs.google.com/document/d/1nj5_fDnZejIHRsgcYuBj680PC5inLkdDby8liH7MbQk/edit)
+- [Form awal, diisi assessor](https://forms.gle/vvx8YBSu1eLrhtVE6)
+- [Form akhir](https://forms.gle/9uqgzZTohiCmGDMDA)
+- [Rekap tugas dan respons form awal](https://docs.google.com/spreadsheets/d/1n8WKKFAjv9j3F6ESGl-OG1wMOTJbAGUgcxqnjbbcjG0/edit?gid=1790870617#gid=1790870617)
+- [Respons form akhir dan perbandingan](https://docs.google.com/spreadsheets/d/1Hm2O5OrFIv7zhZpEQBF5FXUR1BGJXDMY2r-nCc1cqRc/edit?gid=398932089#gid=398932089)
+- Tangkapan layar [WAS](https://drive.google.com/file/d/1zyTSEa_UpuoCUQosCOtWG20hbT-1u5qC/view?usp=drive_link) dan [MORL](https://drive.google.com/file/d/1m_Xsox3HhvDBK7wzM3BKR9bkksrQfe9P/view?usp=drive_link)
+
+Tautan spreadsheet dan dokumen sumber mengikuti izin akses masing-masing dan dapat
+memuat data pribadi. Hasil agregat disajikan di atas agar laporan tetap dapat dibaca
+tanpa mengakses respons mentah. Laporan ini tidak mengubah izin berbagi sumber.
