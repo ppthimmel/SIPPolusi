@@ -1,6 +1,13 @@
 # SIPPolusi on Google Cloud: deployment status
 
 Status as of **18 November 2026** (NO₂ model updated 28 November 2026). Project `sippolusi` (number 87531247158), region `asia-southeast2` (Jakarta).
+
+> **Configuration frozen on 1 December 2026 (TI-DO-10).** The exact versions, digests and configuration running since
+> then are in [`freeze/release-manifest.md`](freeze/release-manifest.md) and
+> [`freeze/config-snapshot.json`](freeze/config-snapshot.json); recovery in [`recovery-runbook.md`](recovery-runbook.md);
+> later changes in [`CHANGELOG.md`](../../CHANGELOG.md). This page is kept as the 18 November status; in particular,
+> observability now runs on the VM `observability-vm` with Grafana and Pushgateway on Cloud Run per request (#128,
+> #129), and PM2.5 uses IDW p=1 over all stations (#123).
 Deployed from branch `TI-DO-10b`. Commands, URLs and resource details: [`scripts/gcp/README.md`](../../scripts/gcp/README.md).
 
 **Website:** https://frontend-87531247158.asia-southeast2.run.app

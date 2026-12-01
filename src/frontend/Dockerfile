@@ -1,7 +1,9 @@
 FROM node:20-slim AS build
 WORKDIR /app
-COPY package.json ./
-RUN npm install
+# npm ci installs exactly what package-lock.json pins, so the same commit always builds the same frontend. npm install
+# ignored the lockfile and took whatever was newest, which broke the 349f163 deploy two minutes after a rollup release.
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
 COPY . .
 # Optional basemap baked into the bundle: a MapLibre style URL (empty = OpenFreeMap "liberty"),
 # or raster tiles instead when VITE_BASEMAP_TILES is set.
