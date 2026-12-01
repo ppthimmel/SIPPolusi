@@ -13,7 +13,7 @@ UTL-02 mempunyai penyelesaian tanpa bantuan paling rendah (2/4). Pada UTL-05 yan
 dilaksanakan, peserta diminta menjelaskan keyakinan terhadap estimasi berdasarkan informasi pada layar.
 Untuk issue #114, cakupan UTL-05 dipersempit pada aspek ketidakpastian melalui pemahaman
 informasi confidence tersebut. Pengujian ini belum menguji pemahaman kondisi data tidak
-mutakhir atau fallback, yang memerlukan pengujian lanjutan.
+mutakhir atau fallback, yang ditindaklanjuti pada [#127](https://github.com/ppthimmel/SIPPolusi/issues/127). Keputusan cakupan untuk issue #114 dicatat pada [komentar issue](https://github.com/ppthimmel/SIPPolusi/issues/114#issuecomment-7303106018).
 
 Temuan ini bersifat deskriptif untuk empat peserta pejalan kaki dan kondisi yang diuji.
 Sampel kecil membatasi kekuatan uji dan generalisasi, sehingga diperlukan peserta lebih
@@ -43,6 +43,14 @@ Identitas responden dan jawaban individual tidak disalin ke laporan ini.
 Protokol merencanakan versi frontend, model, jaringan jalan, dan konfigurasi yang sama
 di seluruh sesi. Nomor versi atau commit aktual untuk sesi tidak tercatat dalam
 bukti yang tersedia di laporan ini, sehingga kesamaan versi belum dapat diverifikasi.
+Menurut [review PR #126](https://github.com/ppthimmel/SIPPolusi/pull/126#discussion_r4749889263),
+riwayat Cloud Run menunjukkan frontend `frontend-00014-xvj` dan cache API
+`cache-api-00020-4xr` (commit `061ece2`) dari 29 November pukul 14.11 WIB
+hingga 30 November. Sebelumnya, pada 29 November pukul 13.41–14.11 WIB,
+revisinya `frontend-00013-8p2` dan `cache-api-00019-g9l` (commit `e6443c8`),
+dan sebelum itu `frontend-00012-qsz` dan `cache-api-00018-j6g` (commit `aed1d35`).
+Waktu mulai setiap sesi belum dicocokkan dengan riwayat ini, dan versi model,
+jaringan jalan, serta konfigurasi tiap sesi belum terverifikasi.
 
 ## Skenario dan hasil tugas
 
@@ -81,7 +89,16 @@ Jumlah pada kolom kesalahan adalah jumlah peserta dengan catatan, bukan jumlah k
 Tanda kosong atau '-' pada sumber berarti tidak ada rincian yang tercatat, bukan bukti
 bahwa tidak ada kesalahan atau bantuan. Hasil UTL-05 dibatasi pada informasi keyakinan
 estimasi yang diperlihatkan. Kondisi fallback dan data belum mutakhir yang tercantum
-dalam rancangan awal masih perlu diuji secara terpisah.
+dalam rancangan awal masih perlu diuji secara terpisah pada [#127](https://github.com/ppthimmel/SIPPolusi/issues/127).
+
+Menurut [review PR #126](https://github.com/ppthimmel/SIPPolusi/pull/126#discussion_r4749889257),
+confidence pada produksi selama pengujian berada di kategori rendah (< 0,4):
+pipeline membatasi confidence IDW pada 0,39 dan distribusi Data Worker pada
+28 November pukul 21.35 UTC mencatat 372.069 dari 372.069 nilai di bawah 0,4.
+Ketika seluruh area bernilai rendah, frontend menampilkan catatan pada legenda,
+bukan arsiran pembeda. Oleh karena itu, UTL-05 hanya mengukur pemahaman kondisi
+seluruh area rendah, bukan pemahaman confidence sedang atau tinggi maupun area
+rendah yang dibedakan dari area lainnya.
 
 ## SUS dan kebermanfaatan informasi
 
@@ -113,6 +130,13 @@ rancangan dua solver dengan data polusi dan acuan pembanding yang sama.
 Dibanding rancangan awal tiga konfigurasi, evaluasi yang dilaksanakan difokuskan pada
 weighted A* (WAS) sebagai baseline dan MORL.
 
+Menurut [review PR #126](https://github.com/ppthimmel/SIPPolusi/pull/126#pullrequestreview-6125877822),
+riwayat revisi cache API pada 28 November pukul 20.44–22.50 WIB sesuai dengan
+pergantian solver yang direncanakan dalam prosedur. Riwayat tersebut belum
+memastikan waktu pengambilan kedua tangkapan layar atau membuktikan bahwa Data
+Worker dijeda dan `ROUTE_SOLVER_FALLBACK=none` diterapkan saat pengambilan.
+Kesetaraan data polusi dan konfigurasi tersebut masih perlu diverifikasi.
+
 | Penilaian | WAS | MORL |
 |---|---:|---:|
 | Rata-rata kebermanfaatan informasi (1–5) | 5,00 | 4,75 |
@@ -141,12 +165,12 @@ deskriptif tanpa klaim signifikansi statistik.
 ## Sumber dan keterbatasan akses
 
 - [Protokol dan skenario](https://docs.google.com/document/d/1nj5_fDnZejIHRsgcYuBj680PC5inLkdDby8liH7MbQk/edit)
-- [Form awal, diisi assessor](https://forms.gle/vvx8YBSu1eLrhtVE6)
-- [Form akhir](https://forms.gle/9uqgzZTohiCmGDMDA)
+- [Editor form internal](https://docs.google.com/forms/d/1kkvPyN-IAhz_0RqoPkGPR1qIaLUL__JUzFtCPh7Jk6I/edit#response=ACYDBNi_438mij396f-jlpnHS7LaDDhi9_vzbwl5pSMTzq8cLWWvnX0OHJKgqt907o-JPJk)
+- [Editor form eksternal](https://docs.google.com/forms/d/1T6qTP38szLblgw1UTC7JeZHXMVpJ-RmQt1z_94PoGlk/edit#responses)
 - [Rekap tugas dan respons form awal](https://docs.google.com/spreadsheets/d/1n8WKKFAjv9j3F6ESGl-OG1wMOTJbAGUgcxqnjbbcjG0/edit?gid=1790870617#gid=1790870617)
 - [Respons form akhir dan perbandingan](https://docs.google.com/spreadsheets/d/1Hm2O5OrFIv7zhZpEQBF5FXUR1BGJXDMY2r-nCc1cqRc/edit?gid=398932089#gid=398932089)
 - Tangkapan layar [WAS](https://drive.google.com/file/d/1zyTSEa_UpuoCUQosCOtWG20hbT-1u5qC/view?usp=drive_link) dan [MORL](https://drive.google.com/file/d/1m_Xsox3HhvDBK7wzM3BKR9bkksrQfe9P/view?usp=drive_link)
 
-Tautan spreadsheet dan dokumen sumber mengikuti izin akses masing-masing dan dapat
+Tautan editor form, spreadsheet, dan dokumen sumber mengikuti izin akses masing-masing dan dapat
 memuat data pribadi. Hasil agregat disajikan di atas agar laporan tetap dapat dibaca
 tanpa mengakses respons mentah. Laporan ini tidak mengubah izin berbagi sumber.
