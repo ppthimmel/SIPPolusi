@@ -264,7 +264,8 @@ grafana() {
         [ "$name" = grafana ] || leftover="${leftover:+$leftover,}$name"
     done
     if [ -n "$leftover" ]; then remove=(--remove-containers="$leftover"); fi
-    "$GCLOUD" run deploy observability "${COMMON[@]}" "${remove[@]}" \
+    # ${a[@]+"${a[@]}"}: an empty array under set -u is an error in bash 3.2 (macOS).
+    "$GCLOUD" run deploy observability "${COMMON[@]}" ${remove[@]+"${remove[@]}"} \
         --service-account="$OBS_SA" --ingress=all --allow-unauthenticated \
         --network=default --subnet="$GRAFANA_SUBNET" --vpc-egress=private-ranges-only --clear-network-tags \
         --min-instances=0 --max-instances=1 --cpu-throttling --timeout=300 \
