@@ -319,6 +319,50 @@ def test_run_id_yang_sudah_ada_gagal_dan_laporan_lama_tak_ditimpa(monkeypatch, t
     assert not (tmp_path / "training/LOCK").exists()
 
 
+def test_galat_di_luar_langkah_setelah_s0_tetap_menulis_laporan(monkeypatch, tmp_path):
+    Fake(monkeypatch, tmp_path)
+    root = tmp_path / "training"
+    root.mkdir()
+    (root / "state.json").write_text("{half")
+    report, code = run.run_training_job(_opts(tmp_path, run_id="r-corrupt"), now=RUN_TIME)
+    assert code == 1 and report["failed_step"] == "orchestration"
+    assert json.loads((root / "runs/r-corrupt/report.json").read_text())["status"] == "failed"
+    assert not (root / "LOCK").exists()
+
+
+def test_backfill_dilewati_tidak_memajukan_data_end(monkeypatch, tmp_path):
+    fake = Fake(monkeypatch, tmp_path)
+    base = tmp_path / "training/base/dataset_processed"
+    base.mkdir(parents=True)
+    (base / "x").write_text("x")
+    monkeypatch.setattr(steps, "run_backfill", lambda *a, **k: {
+        "dataset_dir": base, "seconds": 0, "seconds_by_source": {}, "overlap_identical": None, "skipped": True,
+        "warnings": []})
+    report, _ = run.run_training_job(_opts(tmp_path, run_id="r-skip", no_register=True, skip_backfill=True), now=RUN_TIME)
+    state = _state(tmp_path)
+    assert report["status"] == "ok" and state["data_end_utc"] is None
+    assert state["dataset_processed"] == "base/dataset_processed"
+
+
+def test_perubahan_railway_base_mengabaikan_basis_state(monkeypatch, tmp_path):
+    Fake(monkeypatch, tmp_path)
+    root = tmp_path / "training"
+    (root / "runs/old/dataset_processed").mkdir(parents=True)
+    (root / "state.json").write_text(json.dumps({"dataset_processed": "runs/old/dataset_processed",
+                                                 "data_end_utc": "2026-12-01T00:00:00Z", "railway_base": True}))
+    seen = {}
+    original = steps.run_backfill
+
+    def spy(paths, scope, base, state, *, skip):
+        seen["base"], seen["state"] = base, state
+        return original(paths, scope, base, state, skip=skip)
+
+    monkeypatch.setattr(steps, "run_backfill", spy)
+    report, _ = run.run_training_job(_opts(tmp_path, run_id="r-rw", dry_run=True), now=RUN_TIME)
+    assert seen == {"base": None, "state": None}
+    assert any("railway_base berubah" in w for w in report["warnings"])
+
+
 def test_run_id_tidak_aman_ditolak(tmp_path):
     with pytest.raises(SystemExit):
         run.run_training_job(_opts(tmp_path, run_id="../x"), now=RUN_TIME)

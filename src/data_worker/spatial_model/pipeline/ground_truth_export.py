@@ -56,6 +56,7 @@ def export_tables(dsn: str, out_dir: Path, schema: str = DEFAULT_SCHEMA) -> dict
                "observation": observation_query(schema, conv.OBS_COLS)}
     counts: dict[str, int] = {}
     with psycopg.connect(dsn, autocommit=False) as conn:
+        conn.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ  # counts match the exported snapshot
         conn.read_only = True
         with conn.cursor() as cur:
             cur.execute("SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY")

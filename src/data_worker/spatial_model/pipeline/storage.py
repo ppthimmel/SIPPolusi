@@ -45,20 +45,28 @@ def _write_json(path: Path, data: dict) -> None:
 
 def acquire_lock(paths: RunPaths, now: dt.datetime) -> str:
     """``acquired``, ``stale_replaced`` (kunci >= 12 jam ditimpa), atau ``locked`` (kunci aktif; jangan jalan)."""
-    outcome = "acquired"
-    if paths.lock.exists():
+    def create() -> bool:
+        paths.lock.parent.mkdir(parents=True, exist_ok=True)
         try:
-            started = dt.datetime.fromisoformat(json.loads(paths.lock.read_text(encoding="utf-8"))["started_utc"])
-            if started.tzinfo is None:
-                started = started.replace(tzinfo=dt.timezone.utc)
-            fresh = now - started < LOCK_MAX_AGE
-        except (ValueError, KeyError, OSError):
-            fresh = False  # a corrupt lock must not block the schedule forever
-        if fresh:
-            return "locked"
-        outcome = "stale_replaced"
-    _write_json(paths.lock, {"run_id": paths.run_id, "started_utc": now.isoformat()})
-    return outcome
+            with open(paths.lock, "x", encoding="utf-8") as fh:  # exclusive create: a second starter loses
+                json.dump({"run_id": paths.run_id, "started_utc": now.isoformat()}, fh)
+        except FileExistsError:
+            return False
+        return True
+
+    if create():
+        return "acquired"
+    try:
+        started = dt.datetime.fromisoformat(json.loads(paths.lock.read_text(encoding="utf-8"))["started_utc"])
+        if started.tzinfo is None:
+            started = started.replace(tzinfo=dt.timezone.utc)
+        fresh = now - started < LOCK_MAX_AGE
+    except (ValueError, KeyError, OSError):
+        fresh = False  # a corrupt lock must not block the schedule forever
+    if fresh:
+        return "locked"
+    paths.lock.unlink(missing_ok=True)
+    return "stale_replaced" if create() else "locked"
 
 
 def release_lock(paths: RunPaths) -> None:
