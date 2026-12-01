@@ -120,7 +120,9 @@ start_alertmanager() {
 if [ "$MODE" = all ]; then
     # Kept for the retry timer: the metadata runner deletes its copy of this script when it finishes.
     install -m 600 "$0" "$STATE/startup.sh"
-    systemctl stop "$RETRY_UNIT.timer" >/dev/null 2>&1 || true
+    # A rerun in the same boot (google_metadata_script_runner startup by hand) first stops a retry that may be mid-
+    # attempt, so the two runs never replace the Alertmanager container at once and the unit name is free again.
+    systemctl stop "$RETRY_UNIT.timer" "$RETRY_UNIT.service" >/dev/null 2>&1 || true
     systemctl reset-failed "$RETRY_UNIT.timer" "$RETRY_UNIT.service" >/dev/null 2>&1 || true
 
     # Cloud Run, Cloud SQL and log-based metrics from Cloud Monitoring; arguments are comma-separated in the metadata.
