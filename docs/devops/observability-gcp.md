@@ -51,18 +51,27 @@ Kendala khusus Cloud Run yang memengaruhi penyelesaian:
 
 ## 3. Penyelesaian
 
+Sejak 1 Desember 2026 (bagian 8), Prometheus, Alertmanager, dan kedua *exporter* berjalan di satu VM Compute Engine;
+Grafana dan Pushgateway tetap di Cloud Run, ditagih per request dan berskala ke nol:
+
 ```
                          internet
                             |  (login Grafana)
+           Cloud Run "observability": grafana :3000 (per request, min 0)
+                            | VPC (Direct VPC egress, IP internal VM)
  +--------------------------v---------------------------------------------+
- | Cloud Run "observability" (1 instance, CPU selalu dialokasikan)        |
- |   grafana :3000 (ingress) --> prometheus :9090 --> alertmanager :9093  |
- |                                   |      \--> stackdriver_exporter :9255 --> Cloud Monitoring API
- |                                   |      \--> blackbox_exporter :9115 --> probe gateway, frontend
- +-----------------------------------|------------------------------------+
-                                     | VPC (ingress internal)
-                     Cloud Run "pushgateway" (internal) <-- Data Worker (push per siklus)
+ | VM "observability-vm" (e2-small, Container-Optimized OS, tanpa IP publik) |
+ |   prometheus :9090 --> alertmanager :9093 --> email (Cloud NAT)         |
+ |        |      \--> stackdriver_exporter :9255 --> Cloud Monitoring API |
+ |        |      \--> blackbox_exporter :9115 --> probe gateway, frontend |
+ |   data Prometheus dan Alertmanager di disk VM                           |
+ +--------|---------------------------------------------------------------+
+          | VPC (ingress internal)
+ Cloud Run "pushgateway" (internal, min 0) <-- Data Worker (push per siklus)
 ```
+
+Sebelum itu (26 November sampai 1 Desember) semua komponen selain Pushgateway adalah *sidecar* satu layanan Cloud Run
+`observability` yang selalu menyala dengan CPU selalu dialokasikan.
 
 | Gap | Penyelesaian |
 |---|---|
@@ -210,12 +219,36 @@ SMTP) dan diulang, bukan hilang diam-diam.
 | Penerima notifikasi | Email Gmail terpasang dan teruji (bagian 6.3). Saat ini pengirim dan penerima adalah satu akun anggota tim; tambahkan alamat tim dengan versi baru `alertmanager-config`. *App password* terikat pada akun itu: bila akun atau *app password*-nya dicabut, notifikasi berhenti (terlihat sebagai `Notify attempt failed` di log Alertmanager) |
 | Email *resolved* | Belum teruji di GCP (lihat 6.3); konfigurasinya `send_resolved: true` |
 | Data Worker mem-*push* metrik | Aktif setelah PR #112 masuk `dev` dan CI men-*deploy* `data-worker` (image baru dan `PUSHGATEWAY_URL`). Sampai itu `DataWorkerMetricsMissing` menyala; sesudahnya periksa panel Data Worker pada siklus menit ke-15 berikutnya |
-| Data Prometheus di memori | Hilang saat revisi baru atau restart instance (retensi 15 hari / 256 MB). Karena itu `observability` tidak di-*deploy* oleh CI. Untuk bukti uji beban (#111), ekspor hasil kueri atau tangkapan dashboard selama uji |
-| Basis data Grafana di memori | Dashboard dan datasource kembali dari *provisioning*, tetapi sesi login, pengguna tambahan, dan perubahan lewat UI hilang saat restart; semua orang perlu login ulang. Ubah dashboard lewat `src/observability/grafana/dashboards/` |
+| Data Prometheus | Sejak 1 Desember di disk VM (retensi 15 hari / 2 GB), tidak hilang saat VM di-*restart*. `observability` tetap tidak di-*deploy* oleh CI |
+| Basis data Grafana di memori | Dashboard dan datasource kembali dari *provisioning*, tetapi sesi login, pengguna tambahan, dan perubahan lewat UI hilang saat instance berganti. Karena Grafana kini berskala ke nol, itu terjadi setelah sekitar 15 menit tanpa akses: login ulang, dan *cold start* beberapa detik. Ubah dashboard lewat `src/observability/grafana/dashboards/` |
+| VM | Container-Optimized OS memperbarui diri sendiri; setiap *boot* menjalankan `scripts/gcp/observability-vm/startup.sh`, yang membuat ulang keempat container. Bila VM mati, tidak ada alert sama sekali (sama seperti bila instance Cloud Run sebelumnya mati); Compute Engine me-*restart* VM yang gagal karena host |
 | Cache API tidak di-*scrape* bawaan | Pakai `CACHE_API_SCRAPE=1` hanya selama uji beban; dengan beberapa instance, satu *scrape* hanya mengenai satu instance |
 | Metrik Cloud Monitoring terlambat 1 sampai 4 menit | Jendela alert 10 sampai 30 menit sudah memperhitungkannya |
-| Biaya | Berjalan sejak 26 November 2026, bukan setelah merge. `observability` diperkecil dari 1,75 vCPU / 1,6 GiB ke 1,125 vCPU / 1,5 GiB (CPU selalu dialokasikan), ditambah satu instance `pushgateway` (128 MiB). Perkiraan reviewer untuk ukuran lama 90 sampai 110 USD per bulan; ukuran baru kira-kira dua pertiganya. *Budget alert* perlu dipasang oleh pemilik akun billing (akun deploy tidak punya izin billing) |
+| Biaya | Lihat bagian 8. *Budget alert* perlu dipasang oleh pemilik akun billing (akun deploy tidak punya izin billing) |
 | Image | Dibangun manual dengan tag commit (`OBS_IMAGE_TAG`, saat ini `45e7592bf2ed`); `deploy.sh observability` menolak berjalan tanpa tag |
+
+## 8. Pemindahan ke VM (1 Desember 2026)
+
+Biaya Cloud Run naik dari sekitar 25 ribu menjadi 90 sampai 120 ribu IDR per hari sejak 26 November. Penyebabnya dua
+layanan yang ditagih 24 jam sehari: `observability` (1,125 vCPU dan 1,5 GiB, CPU selalu dialokasikan) dan satu instance
+minimum `pushgateway`. Angka dari waktu instance yang ditagih (Cloud Monitoring `billable_instance_time`) dikali harga
+katalog Cloud Billing untuk `asia-southeast2`:
+
+| Komponen | Sebelum (per hari) | Sesudah (per hari) |
+|---|---:|---:|
+| Prometheus, Alertmanager, *exporter* | ~44 ribu IDR (sidecar Cloud Run, 24 jam) | ~9,8 ribu IDR (VM e2-small) + ~0,3 ribu (disk 10 GB standard) |
+| Pushgateway | ~6 ribu IDR (instance minimum) | mendekati 0 (per request, *scrape* 15 detik) |
+| Grafana | (termasuk di atas) | mendekati 0 (per request, hanya saat dibuka) |
+| Keluar ke internet (*image* Docker Hub, email) | — | ~2,7 ribu IDR (Cloud NAT dan IP-nya) |
+| **Jumlah** | **~50 ribu IDR** | **~13 ribu IDR** |
+
+Rata-rata pemakaian stack di Cloud Run 5,7 % CPU dan 41 % memori (p95), jadi e2-small (2 GiB) cukup. e2-micro (1 GiB,
+`OBS_VM_TYPE=e2-micro`) separuh harganya, tetapi sempit untuk Prometheus.
+
+Yang tidak berubah: *image*, konfigurasi Prometheus, aturan alert, Alertmanager (secret `alertmanager-config` dan
+`alertmanager-smtp-password` dibaca dari Secret Manager ke tmpfs saat *boot*, tidak pernah ke disk), URL Grafana, dan
+URL Pushgateway yang dipakai Data Worker. Port Prometheus dan Alertmanager hanya terjangkau di dalam VPC
+(`default-allow-internal`); VM tidak punya IP publik.
 
 ## Lihat juga
 
