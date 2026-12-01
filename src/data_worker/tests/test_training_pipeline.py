@@ -397,7 +397,7 @@ def test_kunci_basi_12_jam_ditimpa_dengan_peringatan(monkeypatch, tmp_path):
     assert not lock.exists()
 
 
-def test_acquire_lock_oserror_dan_balapan_dianggap_locked(tmp_path, monkeypatch):
+def test_acquire_lock_oserror_tanpa_lock_gagal_keras_dan_dengan_lock_locked(tmp_path, monkeypatch):
     import builtins
 
     paths = storage.RunPaths(tmp_path, "a")
@@ -405,14 +405,52 @@ def test_acquire_lock_oserror_dan_balapan_dianggap_locked(tmp_path, monkeypatch)
 
     def boom(file, mode="r", *a, **k):
         if str(file).endswith("LOCK") and "x" in mode:
-            raise OSError("precondition failed on close")
+            raise OSError("read-only file system")
         return real_open(file, mode, *a, **k)
 
     monkeypatch.setattr(builtins, "open", boom)
-    assert storage.acquire_lock(paths, RUN_TIME) == "locked"
-    monkeypatch.undo()
+    with pytest.raises(OSError):                       # mount rusak: bukan balapan
+        storage.acquire_lock(paths, RUN_TIME)
     paths.lock.write_text(json.dumps({"run_id": "other", "started_utc": RUN_TIME.isoformat()}))
-    assert storage.acquire_lock(paths, RUN_TIME + dt.timedelta(hours=1)) == "locked"
+    assert storage.acquire_lock(paths, RUN_TIME + dt.timedelta(hours=1)) == "locked"   # balapan sungguhan
+
+
+def test_mount_rusak_menggagalkan_run_dan_mengirim_metrik(monkeypatch, tmp_path):
+    Fake(monkeypatch, tmp_path)
+    sent = []
+    import metrics_push
+    monkeypatch.setattr(metrics_push, "push_training", lambda **k: sent.append(k["status"]))
+    monkeypatch.setattr(storage, "acquire_lock", lambda *a: (_ for _ in ()).throw(OSError("read-only file system")))
+    report, code = run.run_training_job(_opts(tmp_path, run_id="r-ro"), now=RUN_TIME)
+    assert code == 1 and report["status"] == "failed" and sent == ["failed"]
+
+
+def test_lock_diganti_run_lain_state_tidak_ditulis(monkeypatch, tmp_path):
+    Fake(monkeypatch, tmp_path)
+    orig = steps.candidate_loso
+
+    def steal(paths, *a, **k):
+        paths.lock.write_text(json.dumps({"run_id": "intruder", "started_utc": RUN_TIME.isoformat()}))
+        return orig(paths, *a, **k)
+
+    monkeypatch.setattr(steps, "candidate_loso", steal)
+    report, _ = run.run_training_job(_opts(tmp_path, run_id="r-steal", no_register=True), now=RUN_TIME)
+    assert _state(tmp_path) is None and any("LOCK bukan milik" in w for w in report["warnings"])
+
+
+def test_state_hanya_dipakai_backfill_bila_basis_dari_state(monkeypatch, tmp_path):
+    Fake(monkeypatch, tmp_path)
+    root = tmp_path / "training"
+    (root / "base/dataset_processed").mkdir(parents=True)
+    (root / "base/dataset_processed/x").write_text("x")
+    (root / "state.json").write_text(json.dumps({"dataset_processed": "runs/gone/dataset_processed",
+                                                 "data_end_utc": "2027-01-29T00:00:00Z", "railway_base": False}))
+    seen = {}
+    monkeypatch.setattr(steps, "run_backfill", lambda paths, scope, base, state, *, skip: seen.update(
+        base=base, state=state) or {"dataset_dir": base, "seconds": 0, "seconds_by_source": {},
+                                    "overlap_identical": None, "skipped": True, "warnings": []})
+    run.run_training_job(_opts(tmp_path, run_id="r-fb", dry_run=True), now=RUN_TIME)
+    assert seen["base"] == root / "base/dataset_processed" and seen["state"] is None
 
 
 def test_acquire_lock_hasil(tmp_path):

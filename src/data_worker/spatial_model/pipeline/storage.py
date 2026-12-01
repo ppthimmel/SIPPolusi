@@ -52,8 +52,12 @@ def acquire_lock(paths: RunPaths, now: dt.datetime) -> str:
                 json.dump({"run_id": paths.run_id, "started_utc": now.isoformat()}, fh)
         except FileExistsError:
             return False
-        except OSError:  # gcsfuse can report an exclusive-create conflict only when the file is closed
-            return False
+        except OSError:
+            # gcsfuse can report an exclusive-create conflict only when the file is closed. That is a lost race only
+            # if a lock exists now; a broken mount (not mounted, read-only, no create permission) must fail loudly.
+            if paths.lock.exists():
+                return False
+            raise
         # Lost a race to replace a stale lock? Then the lock on disk is another run's.
         try:
             return json.loads(paths.lock.read_text(encoding="utf-8")).get("run_id") == paths.run_id
@@ -73,6 +77,14 @@ def acquire_lock(paths: RunPaths, now: dt.datetime) -> str:
         return "locked"
     paths.lock.unlink(missing_ok=True)
     return "stale_replaced" if create() else "locked"
+
+
+def owns_lock(paths: RunPaths) -> bool:
+    """True while ``LOCK`` still names this run (a slower starter may have replaced a lock it judged stale)."""
+    try:
+        return json.loads(paths.lock.read_text(encoding="utf-8")).get("run_id") == paths.run_id
+    except (OSError, ValueError):
+        return False
 
 
 def release_lock(paths: RunPaths) -> None:

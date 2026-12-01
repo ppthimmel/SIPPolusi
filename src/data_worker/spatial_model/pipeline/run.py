@@ -95,7 +95,13 @@ def run_training_job(opts: Options, *, now: dt.datetime | None = None) -> tuple[
     if opts.work_dir:  # big temporary files (registration download, serving fit) go here instead of memory-backed /tmp
         Path(opts.work_dir).mkdir(parents=True, exist_ok=True)
         tempfile.tempdir = opts.work_dir
-    lock = storage.acquire_lock(paths, now)
+    try:
+        lock = storage.acquire_lock(paths, now)
+    except Exception as exc:  # broken mount or missing permission: fail visibly (status and metric), not a silent skip
+        report["status"], report["failed_step"], report["error"] = "failed", "S0", _safe(exc)
+        report["finished_utc"] = config_gen.now_utc().isoformat()
+        _finish(opts, paths, report, None, now, time.time() - started, created=False)
+        return report, 1
     if lock == "locked":
         report["status"], report["finished_utc"] = "skipped_locked", config_gen.now_utc().isoformat()
         log_event(log, "training_skipped_locked", run_id=run_id)
@@ -158,7 +164,8 @@ def _run(opts: Options, paths: storage.RunPaths, now: dt.datetime, report: dict,
         journal.skip("S4", "rentang label kosong")
         backfill = {"dataset_dir": None}
     else:
-        backfill = journal.run("S3-S4", steps.run_backfill, paths, scope, base, state, skip=opts.skip_backfill)
+        backfill = journal.run("S3-S4", steps.run_backfill, paths, scope, base,
+                           state if base_kind == "state" else None, skip=opts.skip_backfill)
         report["backfill"] = {k: backfill[k] for k in ("seconds", "seconds_by_source", "overlap_identical")}
         report["warnings"] += backfill.get("warnings", [])
     dataset_dir = backfill.get("dataset_dir")
@@ -240,6 +247,9 @@ def _package_and_register(opts: Options, paths: storage.RunPaths, snapshot_dir: 
 def _finish(opts: Options, paths: storage.RunPaths, report: dict, state_update: dict | None, now: dt.datetime,
             duration: float, created: bool = True) -> None:
     """S11-S12: laporan, state (hanya bila sukses dan bukan dry-run), dan metrik."""
+    if state_update is not None and not storage.owns_lock(paths):
+        report["warnings"].append("LOCK bukan milik run ini lagi (diganti run lain); state.json tidak diperbarui")
+        state_update = None
     problems = report_mod.validate_report(report)
     if problems:
         report["warnings"].append("skema laporan: " + "; ".join(problems))
