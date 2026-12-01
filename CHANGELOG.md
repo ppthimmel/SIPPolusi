@@ -1,7 +1,7 @@
 # Changelog SIPPolusi
 
-Konfigurasi dibekukan pada **1 Desember 2026, 08.51 UTC** (TI-DO-10, issue #33); snapshot ditulis ulang 09.16 UTC
-dengan nama kolom yang diperbaiki saja. Keadaannya tercatat di
+Konfigurasi dibekukan pada **1 Desember 2026, 08.51 UTC** (TI-DO-10, issue #33). Snapshot selalu menggambarkan
+keadaan terkini (`generated_at`); setiap perubahan sesudah 08.51 tercatat di bawah. Keadaannya tercatat di
 [`docs/devops/freeze/`](docs/devops/freeze/README.md): manifest rilis, snapshot konfigurasi teredaksi, dan templat
 rahasia. Pemulihan: [`docs/devops/recovery-runbook.md`](docs/devops/recovery-runbook.md).
 
@@ -16,6 +16,18 @@ juga dicatat di sini, lalu snapshot diperbarui:
 
 Format: `- YYYY-MM-DD — <PR atau perintah>: <apa yang berubah dan alasannya>. Snapshot: diperbarui/tidak perlu.`
 
+- 2026-12-01, 10.26–10.31 UTC — `gcloud sql instances patch sippolusi-db --tier=db-g1-small` (langsung di GCP, atas
+  keputusan pemilik): Cloud SQL dari `db-f1-micro` (CPU bersama, 0,6 GB) ke `db-g1-small` (CPU bersama, 1,7 GB).
+  - Alasan: memori basis data terus 100 %. Pada 10.03–10.05 UTC heatmap yang di-*zoom out* melewati
+    `statement_timeout` 6 detik dan rute gagal 503 setelah ~27 detik.
+  - Sesudahnya: memori 41–49 %. Heatmap zoom 10 bersamaan dengan rute keduanya HTTP 200 (~3,5 dan ~4,2 detik).
+    Dengan 5 heatmap zoom 10 serentak, rute tetap 200 (~12 detik), tetapi heatmap ditolak `surface_busy` atau melewati
+    6 detik.
+  - Biaya: ~19,9 ribu IDR per hari, naik ~13,9 ribu.
+  - Basis data restart sekitar 5 menit, di luar siklus Data Worker.
+  - Snapshot: diperbarui (`cloud_sql.sippolusi-db.tier`, satu-satunya perbedaan menurut `--check`).
+- 2026-12-01 — PR #130: snapshot ditulis ulang setelah review (09.16 UTC): `secret_mounts` menjadi `volume_mounts`,
+  tanpa perubahan konfigurasi.
 - 2026-12-01 — PR #130: `src/frontend/Dockerfile` menyalin `package-lock.json` dan memakai `npm ci`, sehingga image
   frontend dibangun persis dari versi yang dikunci (misalnya `rollup` 4.64.0, bukan versi terbaru saat build). Alasan:
   isu terbuka 3, *deploy* `349f163` gagal. Frontend kini hanya memakai npm: `pnpm-lock.yaml` (versi paketnya sama)
@@ -35,7 +47,8 @@ Rilis final untuk penyerahan proyek. Versi setiap layanan dan model: [manifest](
   - confidence berbasis galat LOSO (ambang provisional).
 - **Observability:** Prometheus, Alertmanager, dan *exporter* di VM `observability-vm` (e2-small); Grafana dan
   Pushgateway di Cloud Run per request.
-- **Basis data:** Cloud SQL PostgreSQL 18 + PostGIS `db-f1-micro`, graf jalan `jakarta-20261005`.
+- **Basis data:** Cloud SQL PostgreSQL 18 + PostGIS `db-f1-micro` (sejak 10.31 UTC `db-g1-small`, lihat "Setelah
+  pembekuan"), graf jalan `jakarta-20261005`.
 
 ### Ditambahkan dalam rilis ini (TI-DO-10)
 

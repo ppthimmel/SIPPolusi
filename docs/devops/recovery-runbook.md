@@ -43,7 +43,8 @@ Ikuti urutan ini; setiap langkah bergantung pada langkah sebelumnya. Lewati lang
    `sippolusi-observability` dengan peran di `config-snapshot.json` (`service_accounts`) dan
    [`scripts/gcp/README.md`](../../scripts/gcp/README.md#rahasia-dan-akun-layanan). Workload Identity
    `github/sippolusi-dev`: `scripts/gcp/wif-provider.yaml`.
-3. **Cloud SQL.** PostgreSQL 18, `db-f1-micro`, 10 GB SSD, IP privat saja di VPC `default`; buat basis data dan
+3. **Cloud SQL.** PostgreSQL 18, `db-g1-small` (sejak 1 Desember 2026; lihat CHANGELOG), 10 GB SSD, IP privat saja di
+   VPC `default`; buat basis data dan
    pengguna aplikasi serta PostGIS. Data Worker membuat skema `osm`, `pollution`, `ground_truth`, `worker` pada siklus
    pertama.
 4. **Secret.** Semua secret di [templat](freeze/secrets.template.md), lewat stdin.
@@ -108,8 +109,9 @@ perjalanan ke laporan.
 - VM Container-Optimized OS menolak koneksi masuk selain SSH di iptables; `startup.sh` membuka 9090 dan 9093.
 - *Network tag* Cloud Run tidak berlaku pada aturan *firewall ingress*; Grafana dibatasi lewat subnetnya sendiri
   (`observability-grafana`, 10.93.0.0/26).
-- `db-f1-micro` mudah jenuh saat siklus Data Worker berjalan bersamaan dengan heatmap yang di-*zoom out*; batas
-  heatmap ada di PR #122.
+- Cloud SQL mudah jenuh. Dengan `db-f1-micro`, heatmap yang di-*zoom out* dan rute melewati `statement_timeout`; sejak
+  1 Desember tier-nya `db-g1-small`. Banyak heatmap *zoom out* serentak tetap dapat ditolak (`surface_busy`) atau
+  melewati 6 detik; batas heatmap ada di PR #122.
 - Server GEOS-CF NCCS kadang *timeout* atau menjawab sebagian; sumber itu `unavailable`/`failed` tanpa menghentikan
   estimasi.
 - `gcloud` di Git Bash Windows salah mengurai argumen berspasi; pakai PowerShell atau berkas YAML job.

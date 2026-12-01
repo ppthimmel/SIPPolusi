@@ -17,7 +17,7 @@ ds-v0.3.0, sejak 19 November 2026) dan NO₂ `spatial-downscaling-no2:2` (XGBoos
 | `data-worker` | Cloud Run Job | Cloud Scheduler `data-worker-hourly`, `15 * * * *` UTC | |
 | `model-register` | Cloud Run Job | manual (TI-DO-10b) | |
 | `seed-graph`, `package-route` | Cloud Run Job | manual, sekali | `scripts/gcp/jobs/*.yaml` |
-| `sippolusi-db` | Cloud SQL PostgreSQL 18 + PostGIS, `db-f1-micro`, IP privat saja | | |
+| `sippolusi-db` | Cloud SQL PostgreSQL 18 + PostGIS, `db-g1-small` (sejak 1 Desember 2026; sebelumnya `db-f1-micro`), IP privat saja | | |
 | `sippolusi-mlflow-87531247158` | Cloud Storage | privat | artefak MLflow (`artifacts/`) |
 | `sippolusi-seed-87531247158` | Cloud Storage | privat | graf jalan, set rute, skrip seed |
 | `observability` | Cloud Run (Grafana), per request, min 0 | publik (Grafana, login `admin`) | https://observability-87531247158.asia-southeast2.run.app |
@@ -205,7 +205,7 @@ Image *job* `data-worker:fb30ad5` (`dev` setelah PR #115).
 ## Biaya
 
 GCP **tidak** punya batas keras seperti Railway: atur *budget alert* di Billing. Yang berjalan terus adalah Cloud SQL
-`db-f1-micro` dan VM `observability-vm` (e2-small, sekitar 13 ribu IDR per hari bersama Cloud NAT); semua layanan Cloud
+`db-g1-small` (sekitar 20 ribu IDR per hari) dan VM `observability-vm` (e2-small, sekitar 13 ribu IDR per hari bersama Cloud NAT); semua layanan Cloud
 Run berskala ke nol saat tidak dipakai, dan Data Worker dibayar per eksekusi. Sampai 1 Desember 2026 `observability`
 dan `pushgateway` berjalan 24 jam di Cloud Run (sekitar 50 ribu IDR per hari, `docs/devops/observability-gcp.md`
 bagian 8). Probe sintetis setiap
