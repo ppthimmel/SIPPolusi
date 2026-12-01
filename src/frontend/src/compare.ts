@@ -35,11 +35,20 @@ function sameRoute(a: RouteResult, b: RouteResult): boolean {
 export function compareRoutes(resp: RouteResponse): Comparison {
   const { recommended: rec, comparison: cmp, metadata } = resp;
   if (!cmp) return { kind: "none", deltaTimeMin: 0, deltaExposurePct: null };
-  if (sameRoute(rec, cmp)) return { kind: "identical", deltaTimeMin: 0, deltaExposurePct: 0 };
+  return compareToFastest(rec, cmp, metadata);
+}
 
-  const deltaTimeMin = metadata.deltaTravelTimeMin ?? rec.travelTimeMin - cmp.travelTimeMin;
+/** Difference between one route and the fastest route, from the routes' own numbers unless
+ *  `deltas` (the Backend's, for that pair) says otherwise. */
+export function compareToFastest(
+  route: RouteResult,
+  fastest: RouteResult,
+  deltas: { deltaTravelTimeMin: number | null; deltaExposurePct: number | null } = { deltaTravelTimeMin: null, deltaExposurePct: null },
+): Comparison {
+  if (sameRoute(route, fastest)) return { kind: "identical", deltaTimeMin: 0, deltaExposurePct: 0 };
+  const deltaTimeMin = deltas.deltaTravelTimeMin ?? route.travelTimeMin - fastest.travelTimeMin;
   const pct =
-    metadata.deltaExposurePct ?? (cmp.exposure > 0 ? ((rec.exposure - cmp.exposure) / cmp.exposure) * 100 : null);
+    deltas.deltaExposurePct ?? (fastest.exposure > 0 ? ((route.exposure - fastest.exposure) / fastest.exposure) * 100 : null);
   if (pct === null) return { kind: "unknown", deltaTimeMin, deltaExposurePct: null };
   // Within rounding of the displayed one decimal, call it the same.
   const kind = pct <= -0.05 ? "lower" : pct >= 0.05 ? "higher" : "same";

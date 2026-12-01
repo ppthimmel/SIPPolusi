@@ -9,8 +9,9 @@ the policy and not from a different goal:
   E_ref the travel time and exposure of that fastest route: the references the MORL policy
   uses (route_model.morl.infer.fastest_reference) and the mock comparator uses.
 
-The preference comes from the request, so the route follows the "Prioritas perjalanan"
-slider like the policy does. route_source is "policy" with preference_applied true: the
+This is the default provider. The preference comes from the request: the Frontend asks for
+alpha 0 (cleanest) and alpha 0.5 (balanced) and shows the comparison, the alpha 1 optimum,
+as the third option. route_source is "policy" with preference_applied true: the
 recommendation is preference-conditioned, not the fastest-route fallback, so the response
 and the interface treat it like the MORL recommendation. model_version "weighted-astar-1"
 and metadata.route_model tell the two apart.
