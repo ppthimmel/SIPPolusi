@@ -36,7 +36,7 @@ Akses ke secret diberikan per secret oleh `deploy.sh observability-setup` (obser
 | Proyek, nomor, region | `sippolusi`, `87531247158`, `asia-southeast2` | `deploy.sh`, `deploy-gcp.yml` |
 | URL antarlayanan | `https://<layanan>-87531247158.asia-southeast2.run.app` (deterministik) | `deploy.sh` (`url()`) |
 | Model yang dipakai Data Worker | `SPATIAL_PM25_VERSION=idw-p1-k0`, `SPATIAL_NO2_VERSION=production` | `deploy.sh data_worker` |
-| Penyedia rute | `ROUTE_SOLVER_PROVIDER=morl` | `deploy.sh cache_api` |
+| Penyedia rute | `ROUTE_SOLVER_PROVIDER=weighted` (sejak PR #132; sebelumnya `morl`) | `deploy.sh cache_api` |
 | Tag image observability | `OBS_IMAGE_TAG=45e7592bf2ed` | dibangun manual (`scripts/gcp/README.md`) |
 | Workload Identity | `assertion.repository_id=='1386978923' && assertion.ref=='refs/heads/dev' && assertion.job_workflow_ref=='ppthimmel/SIPPolusi/.github/workflows/deploy-gcp.yml@refs/heads/dev'` | `scripts/gcp/wif-provider.yaml` |
 
