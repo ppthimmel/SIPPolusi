@@ -88,7 +88,7 @@ mendapat batas waktu, `X-Request-ID`, dan rate limit yang sama dengan klien lain
 | Gateway | `PORT` | tidak | disuntikkan Railway |
 | Gateway | `GATEWAY_UPSTREAM_TIMEOUT_S` | tidak (bawaan image 10) | `43`; lihat [`src/gateway/README.md`](../../src/gateway/README.md) |
 | Cache API | `DATABASE_URL` | ya | `${{database.DATABASE_URL}}` |
-| Cache API | `ROUTE_SOLVER_PROVIDER` | tidak (bawaan `mock`) | `morl` |
+| Cache API | `ROUTE_SOLVER_PROVIDER` | tidak (bawaan `weighted`) | `weighted` (weighted A*); `morl` untuk kebijakan MORL |
 | Cache API | `MLFLOW_TRACKING_URI` | ya bila `morl` | `http://modelregistry.railway.internal:5000` |
 | Cache API | `ROUTE_SOLVER_BUDGET_MS`, `ROUTE_SOLVER_FALLBACK_TIMEOUT_MS`, `ROUTE_SOLVER_GATEWAY_TIMEOUT_MS` | tidak | `40000`, `20000`, `43000`; daftar lengkap `ROUTE_SOLVER_*` di [`src/backend/solver/README.md`](../../src/backend/solver/README.md) |
 | Cache API | `API_GEOCODING_URL` | tidak; kosong = pencarian lokasi nonaktif | `https://photon.komoot.io`, lihat [`docs/ti-se-12/README.md`](../ti-se-12/README.md) |

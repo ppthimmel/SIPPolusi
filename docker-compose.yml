@@ -80,7 +80,8 @@ services:
 
   # Cache API: the whole public API behind the gateway (/v1/routes, /v1/exposure-surface,
   # /v1/geocode/*) plus /v1/osm and /v1/pollution. Same source tree as the backend, own image,
-  # process and env file. It loads the MORL route policy from the registry (ROUTE_SOLVER_PROVIDER=morl).
+  # process and env file. Routes come from weighted A* in this process (ROUTE_SOLVER_PROVIDER=weighted);
+  # ROUTE_SOLVER_PROVIDER=morl loads the MORL route policy from the registry instead.
   # Health check is built into the image (GET /health/live).
   cache_api:
     build:
