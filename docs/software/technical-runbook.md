@@ -97,7 +97,9 @@ MinIO creates the configured buckets via `MINIO_DEFAULT_BUCKETS`.
 
 ## Verification and recovery
 
-- Frontend: `npm ci`, `npm test`, `npm run build` in `src/frontend`.
+- Frontend: `npm ci`, `npm test`, `npm run build` in `src/frontend`. npm is the only package manager:
+  `package-lock.json` is what the image installs (`npm ci` in `src/frontend/Dockerfile`), so change dependencies with
+  `npm install <package>` and commit both `package.json` and `package-lock.json`. pnpm and yarn lockfiles are ignored.
 - Complete service dependency/test commands: [CI workflow](../../.github/workflows/ci.yml).
 - Gateway liveness: `GET http://localhost:8081/healthz`.
 - Cache API: `GET http://localhost:8001/health/live` and `/health/ready`.
