@@ -56,15 +56,39 @@ X-Request-ID: 8559dff2cf948f8b901bdbcb4e981d21
 {"error":{"code":"rate_limited","message":"Terlalu banyak permintaan. Coba lagi dalam 3 detik.","request_id":"8559dff2cf948f8b901bdbcb4e981d21"}}
 ```
 
-**Client address.** Railway's edge sets `X-Real-IP` to the caller's address on
-every request and replaces any copy the caller sent; the Frontend passes it on
-unchanged when it calls the gateway over the private network. The edge's own
-addresses are not a documented range, so the gateway takes `X-Real-IP` from any
-peer (`set_real_ip_from 0.0.0.0/0`). That is safe only because, on Railway,
-nothing reaches the gateway except through the edge or the private network.
-Locally anyone can set the header (the tests use this). Without the header the
-TCP peer's address is used. **Do not put a CDN in front of the gateway without
-revisiting this**: every user would share the CDN's address and one bucket.
+**Client address.** The TCP peer is never the caller: on Cloud Run it is
+Google's proxy. The gateway takes the client address from:
+
+1. `X-Sippolusi-Client-IP`, only when `X-Sippolusi-Proxy-Token` equals
+   `GATEWAY_PROXY_TOKEN`. The Frontend sends both (it proxies the browser's API
+   calls, so the last `X-Forwarded-For` entry would be the Frontend itself). On
+   GCP the token is the Secret Manager secret `gateway-proxy-token`, given to
+   both services; unset, the gateway generates a random one at start, so the
+   header is never trusted by accident.
+2. Otherwise the last entry of `GATEWAY_CLIENT_ADDRESS_HEADER`, through
+   NGINX's `real_ip` (`real_ip_recursive off`). With the default
+   `X-Forwarded-For`, Cloud Run's front end appends the address of the peer that
+   connected to it, so a caller can add entries to the left but cannot change
+   the last one.
+3. Without a valid value in that header, the TCP peer.
+
+`X-Real-IP` is no longer read on Cloud Run. Until 1 December 2026 it was
+trusted from any peer, which on Cloud Run let any caller pick a fresh bucket by
+sending it, and left every browser without it sharing Google's proxy address
+(issue #111). The header used in step 2 is `GATEWAY_CLIENT_ADDRESS_HEADER`
+(`X-Forwarded-For` by default); on Railway set it, and the frontend's
+`FRONTEND_CLIENT_ADDRESS_HEADER`, to `X-Real-IP`, which Railway's edge is known
+to overwrite (its `X-Forwarded-For` handling was never verified).
+
+**Token rotation.** Both services read a pinned version of
+`gateway-proxy-token` (`PROXY_TOKEN_VERSION` in `scripts/gcp/deploy.sh`), so
+they always agree. To rotate: add a version
+(`printf '%s' "$NEW" | gcloud secrets versions add gateway-proxy-token --data-file=-`),
+raise `PROXY_TOKEN_VERSION`, and deploy both services. Until both run the new
+version, the access log shows `proxy_token: mismatch` and browsers share the
+frontend's bucket; a trailing newline in the value is ignored.
+**Do not put a CDN or load balancer in front of the gateway without revisiting
+this**: the last `X-Forwarded-For` entry would be the CDN.
 
 **What one bucket covers.**
 
@@ -78,11 +102,10 @@ revisiting this**: every user would share the CDN's address and one bucket.
   as Table 3.15 specifies per address. For a demo with many people on one
   network, expect 429s after the burst; the Frontend shows the wait from
   `Retry-After`.
-- **Locally, all browser traffic shares one bucket.** In compose nothing sets
-  `X-Real-IP`, so the gateway sees the frontend container's address for every
-  browser request (and the host's bridge address for `curl` from the host).
-  Set `X-Real-IP` yourself to test per-client limits (`curl -H 'X-Real-IP:
-  198.51.100.7' ...`), as `tests/run.sh` does. On Railway the edge sets it.
+- **Locally, a caller can choose its address.** In compose nothing appends to
+  `X-Forwarded-For`, so the last entry a caller sends is used: set it to test
+  per-client limits (`curl -H 'X-Forwarded-For: 198.51.100.7' ...`), as
+  `tests/run.sh` does. Without it, the host's bridge address is used.
 
 Wrong methods are refused (`405`) before the rate limit, so they use up no
 bucket and never reach the Cache API.
@@ -182,8 +205,12 @@ One JSON object per request on stdout, with a `level` Railway understands
 headers, bodies, client address or user agent. NGINX's own `error_log` goes to
 stderr at `warn` and above. Its fixed format includes the client address and
 request line, so it is kept for failures only (e.g. `cache_api could not be
-resolved ... client: 203.0.113.7`); with `X-Real-IP` that address is now the
-end user's, not the edge's. Rate-limit rejections are logged by NGINX at `info`,
+resolved ... client: 203.0.113.7`). That address is `$remote_addr`, the last
+`X-Forwarded-For` entry: the caller for a direct request, but the frontend's
+outbound address for a browser request through the frontend (the browser's
+address travels in `X-Sippolusi-Client-IP`, which is not logged). The access
+log's `proxy_token` field says whether a frontend token was accepted (`ok`),
+sent but wrong (`mismatch`), or absent (`none`). Rate-limit rejections are logged by NGINX at `info`,
 below that threshold, so a refused client's address does not reach stderr.
 `POST /v1/routes` keeps bodies up to its 16 KiB limit in memory
 (`client_body_buffer_size 16k`); with the 8 KiB default, each larger body was
