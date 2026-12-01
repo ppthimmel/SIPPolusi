@@ -1,4 +1,4 @@
-import { STUDY_AREA } from "./config";
+import { inStudyArea } from "./study-area";
 import { clear, h } from "./dom";
 import type { PlaceSearchView } from "./place-search";
 import type { Place } from "./types";
@@ -20,8 +20,7 @@ const STATUS: Partial<Record<PlaceSearchView["kind"], () => string>> = {
 
 /** True when a place lies inside the study area, the only area routes can be found in. */
 export function placeInStudyArea(p: Pick<Place, "lat" | "lon">): boolean {
-  const a = STUDY_AREA;
-  return p.lat >= a.minLat && p.lat <= a.maxLat && p.lon >= a.minLon && p.lon <= a.maxLon;
+  return inStudyArea(p);
 }
 
 /** The suggestion list of one field, as an ARIA combobox: the input keeps focus, arrows move
