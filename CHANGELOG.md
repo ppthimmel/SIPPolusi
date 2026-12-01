@@ -35,7 +35,10 @@ Format: `- YYYY-MM-DD — <PR atau perintah>: <apa yang berubah dan alasannya>. 
     tidak dapat diubah klien), atau `X-Sippolusi-Client-IP` bila `X-Sippolusi-Proxy-Token` sama dengan
     `GATEWAY_PROXY_TOKEN`. Frontend mengirim keduanya untuk browser. `X-Real-IP` tidak dibaca lagi.
   - Secret baru `gateway-proxy-token` untuk `gateway` dan `frontend`, dibuat oleh `deploy.sh app-setup` (sekali, admin,
-    sebelum *deploy*).
+    sebelum *deploy*; dibuat 1 Desember). Versinya dipatok (`PROXY_TOKEN_VERSION=1` di `deploy.sh`) agar kedua layanan
+    selalu memegang token yang sama; rotasi di `src/gateway/README.md`. Token tidak diteruskan ke Cache API.
+  - Header alamat klien dapat diatur per platform (`GATEWAY_CLIENT_ADDRESS_HEADER`, `FRONTEND_CLIENT_ADDRESS_HEADER`):
+    `X-Forwarded-For` (bawaan, Cloud Run) atau `X-Real-IP` (Railway).
   - Snapshot: perbarui setelah *deploy* (secret baru pada kedua layanan, tag dan digest image).
 - 2026-12-01, 11.06–11.21 UTC — *deploy* CI dari merge PR #130 (`3c2d708`): semua image aplikasi dibangun ulang, frontend
   dengan `npm ci`. Menggantikan *deploy* `349f163` yang gagal. Snapshot: diperbarui bersama perbaikan gateway di atas.
