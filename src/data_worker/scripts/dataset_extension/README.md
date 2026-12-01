@@ -12,6 +12,13 @@ Run them again to add more weeks and build the next version. Run everything from
 | 4. Snapshot | `python -m spatial_model.data.snapshot build --ground-truth <1> --dataset-processed <3> --config spatial_model/configs/ds-v0.4.0.toml --out <new folder>` | The frozen snapshot. |
 | 5. Colab | `make_colab_bundle.py SNAPSHOT OUT.zip`, `make_colab_notebook.py OUT.ipynb` | The data-only bundle and the self-contained `notebooks/spatial_model/train_all_models_colab.ipynb`. After changing model code, run `check_notebook_parity.py NOTEBOOK SNAPSHOT src/data_worker` to confirm the notebook still matches the repository. |
 
+> **Automated since December 2026.** Steps 1–4 are also run on a schedule by `python -m spatial_model.pipeline` (Cloud
+> Run Job `model-training`, see `spatial_model/README.md`, "Pelatihan terjadwal"). It reads the ground truth straight
+> from Cloud SQL and builds `ds-auto-*` snapshots from a generated copy of `configs/ds-v0.4.0.toml`. The manual steps
+> above stay valid for the official `ds-vX` snapshots. The pipeline calls `backfill_features.main(argv)` (new `--only
+> SOURCE` limits a call to some sources so each can have its own `--start`) and `merge_backfill.py`, which now skips a
+> source the backfill produced nothing for.
+
 ## Running the feature backfill on GCP
 
 NASA's GEOS-CF servers (`portal.nccs.nasa.gov`, `opendap.nccs.nasa.gov`) were unreachable from the development

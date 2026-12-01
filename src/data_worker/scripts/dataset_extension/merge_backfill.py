@@ -45,6 +45,10 @@ def main(orig: Path, back: Path, out: Path) -> None:
     shutil.copytree(orig, out, ignore=shutil.ignore_patterns("OSM"))
     report = {"original": str(orig), "backfill": str(back), "files": {}}
     for rel, keys in KEYS.items():
+        if not (back / rel).exists():  # a short range can yield nothing for a source (e.g. no new forecast run)
+            report["files"][rel] = {"skipped": "no backfill file"}
+            print(rel, "skipped: no backfill file")
+            continue
         old = pd.read_parquet(orig / rel)
         new = pd.read_parquet(back / rel)[old.columns]
         for c in old.columns:  # identical dtypes, including categoricals
@@ -68,11 +72,12 @@ def main(orig: Path, back: Path, out: Path) -> None:
         if p.stem not in have:
             shutil.copyfile(p, out / "landsat/scenes" / p.name)
             added.append(p.stem)
-    times = pd.read_parquet(orig / "landsat/scene_times.parquet")
-    new_times = pd.read_parquet(back / "landsat/scene_times.parquet")
-    new_times = new_times[new_times.scene_id.isin(added)][times.columns]
-    pd.concat([times, new_times], ignore_index=True).sort_values("observed_at").reset_index(drop=True) \
-        .to_parquet(out / "landsat/scene_times.parquet", index=False)
+    if (back / "landsat/scene_times.parquet").exists():
+        times = pd.read_parquet(orig / "landsat/scene_times.parquet")
+        new_times = pd.read_parquet(back / "landsat/scene_times.parquet")
+        new_times = new_times[new_times.scene_id.isin(added)][times.columns]
+        pd.concat([times, new_times], ignore_index=True).sort_values("observed_at").reset_index(drop=True) \
+            .to_parquet(out / "landsat/scene_times.parquet", index=False)
     report["files"]["landsat/scenes"] = {"scenes_original": len(have), "scenes_added": added}
     print("landsat added", added)
     reports = {p.stem: json.loads(p.read_text()) for p in sorted((back / "reports").glob("*.json"))}

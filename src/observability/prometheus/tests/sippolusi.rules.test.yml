@@ -306,3 +306,35 @@ tests:
           - exp_labels: {severity: none}
             exp_annotations:
               summary: "Alerting pipeline is alive"
+
+  # Scheduled NO2 training: a failed run alerts; ok and insufficient_data (status 1) do not; the alert clears after a
+  # later successful run. Nothing alerts when the job never ran (the scheduler is paused during freezes).
+  - interval: 1m
+    input_series:
+      - series: 'model_training_last_run_status{job="model_training"}'
+        values: '1 1 0 0 0 1'
+      - series: 'model_training_insufficient_data{job="model_training"}'
+        values: '1 1 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: ModelTrainingFailed
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: ModelTrainingFailed
+        exp_alerts:
+          - exp_labels: {severity: warning, job: model_training}
+            exp_annotations:
+              summary: "The last scheduled NO2 training run failed"
+              description: "Read report.md of the newest folder under gs://sippolusi-seed-87531247158/training/runs/ (failed_step and error), or the model-training job logs in Cloud Logging."
+      - eval_time: 5m
+        alertname: ModelTrainingFailed
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      - series: 'up{job="pushgateway", instance="pushgateway:443"}'
+        values: '1x10'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: ModelTrainingFailed
+        exp_alerts: []

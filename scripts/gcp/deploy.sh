@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Deploy the SIPPolusi services to Cloud Run (project sippolusi, asia-southeast2). See scripts/gcp/README.md.
 # Usage: scripts/gcp/deploy.sh <registry|cache-api|gateway|frontend|data-worker|model-register|all>
+#        scripts/gcp/deploy.sh model-training     (scheduled NO2 training job; by hand, not part of `all`)
 #        scripts/gcp/deploy.sh <observability-setup|observability|observability-vm|grafana|pushgateway>
 #        (by hand; not part of `all`, see below)
 # Needs: gcloud signed in, images built with scripts/gcp/cloudbuild.yaml, secrets database-url,
@@ -88,6 +89,13 @@ model_register() {
         --service-account="$APP_SA" "${VPC[@]}" --cpu=1 --memory=2Gi --max-retries=0 --task-timeout=1200 \
         --command=python --args=-m,spatial_model.training,railway-job \
         --set-env-vars="MLFLOW_TRACKING_URI=$(url model-registry)"
+}
+
+model_training() {
+    # Scheduled NO2 training (spatial_model.pipeline). Not part of `all`: it is deployed by hand and run by the
+    # Cloud Scheduler job model-training-monthly, which is created PAUSED (scripts/gcp/README.md, "Pelatihan terjadwal
+    # NO2"). `replace` pins :latest at this moment, so run it again after a new image was deployed.
+    "$GCLOUD" run jobs replace "$(dirname "$0")/jobs/model-training.yaml" --project="$PROJECT" --region="$REGION" --quiet
 }
 
 # --- Observability (issue #112): Prometheus, Alertmanager, Pushgateway, Grafana. See src/observability/README.md.
@@ -293,12 +301,13 @@ case "${1:-}" in
     frontend) frontend ;;
     data-worker) data_worker ;;
     model-register) model_register ;;
+    model-training) model_training ;;
     observability-setup) observability_setup ;;
     observability) observability ;;
     observability-vm) observability_vm ;;
     grafana) grafana ;;
     pushgateway) pushgateway ;;
     all) registry; cache_api; gateway; frontend; data_worker; model_register ;;
-    *) echo "usage: $0 <registry|cache-api|gateway|frontend|data-worker|model-register|all|observability-setup|observability|observability-vm|grafana|pushgateway>" >&2
+    *) echo "usage: $0 <registry|cache-api|gateway|frontend|data-worker|model-register|model-training|all|observability-setup|observability|observability-vm|grafana|pushgateway>" >&2
        exit 2 ;;
 esac

@@ -5,6 +5,10 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
+# Commit the image was built from; recorded in training reports and model bundles (the image has no git).
+ARG GIT_SHA=""
+ENV GIT_SHA=$GIT_SHA GIT_COMMIT=$GIT_SHA
+
 WORKDIR /app
 
 # Install system dependencies for spatial libraries (gdal, etc)

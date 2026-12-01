@@ -80,6 +80,7 @@ jobs:
           # Same request timeouts as docker-compose.yml; ignored by the other images.
           build-args: |
             VITE_ROUTE_TIMEOUT_MS=45000
+            GIT_SHA=${{ github.sha }}
             VITE_SURFACE_TIMEOUT_MS=45000
             # TEMPORARY, for the model-comparison screenshots: enables ?lokasi= and ?simulasi= on the
             # deployed frontend. Remove this line and merge again when the evaluation is done.
