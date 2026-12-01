@@ -114,10 +114,12 @@ def run_training_job(opts: Options, *, now: dt.datetime | None = None) -> tuple[
         except StepFailed as exc:
             report["status"], report["failed_step"], report["error"] = "failed", exc.step, exc.message
         except BaseException as exc:  # a failure outside any step (for example S0)
-            report["status"], report["failed_step"], report["error"] = "failed", "S0", _safe(exc)
+            step = "orchestration" if report.get("_created") else "S0"
+            report["status"], report["failed_step"], report["error"] = "failed", step, _safe(exc)
         report.pop("_state_update", None)
+        created = report.pop("_created", False)
         report["finished_utc"] = config_gen.now_utc().isoformat()
-        _finish(opts, paths, report, state_update, now, time.time() - started)
+        _finish(opts, paths, report, state_update, now, time.time() - started, created=created)
     finally:
         storage.release_lock(paths)
     return report, 1 if report["status"] == "failed" else 0
@@ -126,9 +128,15 @@ def run_training_job(opts: Options, *, now: dt.datetime | None = None) -> tuple[
 def _run(opts: Options, paths: storage.RunPaths, now: dt.datetime, report: dict, journal: _Steps) -> dict | None:
     """S0-S10. Mengembalikan pembaruan state (``dataset_processed``, ``data_end_utc``) atau None."""
     journal.run("S0", storage.new_run_dir, paths)
+    report["_created"] = True  # this run owns runs/<run_id>/ from here on
     state = storage.read_state(paths)
-    base, base_kind = storage.base_dataset(paths, state)
     base_csv = storage.railway_csv(paths)
+    if state and state.get("railway_base") is not None and bool(state["railway_base"]) != (base_csv is not None):
+        # The label range moved (Railway dump added or removed): a basis built for the old range lacks its features.
+        report["warnings"].append("railway_base berubah sejak run sukses terakhir; basis dari state diabaikan "
+                                  "(backfill penuh, atau basis base/dataset_processed bila ada)")
+        state = None
+    base, base_kind = storage.base_dataset(paths, state)
     report["railway_base"] = base_csv is not None
     if base_csv is None:
         report["warnings"].append("railway_base: false; ground truth hanya dari GCP (mulai 15 November 2026)")
@@ -156,7 +164,8 @@ def _run(opts: Options, paths: storage.RunPaths, now: dt.datetime, report: dict,
     dataset_dir = backfill.get("dataset_dir")
     if dataset_dir is not None:
         state_update["dataset_processed"] = Path(dataset_dir).resolve().relative_to(paths.root.resolve()).as_posix()
-        state_update["data_end_utc"] = config_gen.fmt(scope.end_window)
+        if not backfill.get("skipped"):  # nothing was fetched when the basis was used as it is
+            state_update["data_end_utc"] = config_gen.fmt(scope.end_window)
     report["_state_update"] = state_update
 
     def plan():
@@ -227,13 +236,13 @@ def _package_and_register(opts: Options, paths: storage.RunPaths, snapshot_dir: 
 
 
 def _finish(opts: Options, paths: storage.RunPaths, report: dict, state_update: dict | None, now: dt.datetime,
-            duration: float) -> None:
+            duration: float, created: bool = True) -> None:
     """S11-S12: laporan, state (hanya bila sukses dan bukan dry-run), dan metrik."""
     problems = report_mod.validate_report(report)
     if problems:
         report["warnings"].append("skema laporan: " + "; ".join(problems))
     try:
-        if report.get("failed_step") != "S0":  # S0 failed: runs/<run_id>/ may be someone else's; never write into it
+        if created:  # S0 failed: runs/<run_id>/ may be someone else's; never write into it
             report_mod.write_report(paths.run, report)
     except OSError as exc:
         log_event(log, "training_report_write_failed", logging.ERROR, error=_safe(exc))
