@@ -201,10 +201,19 @@ observability_vm() {
         "$GCLOUD" compute instances add-metadata "$OBS_VM" --project="$PROJECT" --zone="$ZONE" \
             --metadata="$metadata" --metadata-from-file=startup-script="$startup"
         "$GCLOUD" compute instances add-tags "$OBS_VM" --project="$PROJECT" --zone="$ZONE" --tags="$OBS_VM_TAG"
-        "$GCLOUD" compute instances stop "$OBS_VM" --project="$PROJECT" --zone="$ZONE" --quiet
+        # Check the new type before stopping, so a typo or a type the zone does not offer leaves the VM running.
         if [ "$current" != "$OBS_VM_TYPE" ]; then
-            "$GCLOUD" compute instances set-machine-type "$OBS_VM" --project="$PROJECT" --zone="$ZONE" \
-                --machine-type="$OBS_VM_TYPE"
+            "$GCLOUD" compute machine-types describe "$OBS_VM_TYPE" --project="$PROJECT" --zone="$ZONE" \
+                --format='value(name)' >/dev/null
+        fi
+        "$GCLOUD" compute instances stop "$OBS_VM" --project="$PROJECT" --zone="$ZONE" --quiet
+        if [ "$current" != "$OBS_VM_TYPE" ] &&
+            ! "$GCLOUD" compute instances set-machine-type "$OBS_VM" --project="$PROJECT" --zone="$ZONE" \
+                --machine-type="$OBS_VM_TYPE"; then
+            # Still fails (quota, capacity): start it again as it was, rather than leave monitoring down.
+            "$GCLOUD" compute instances start "$OBS_VM" --project="$PROJECT" --zone="$ZONE" --quiet
+            echo "could not change $OBS_VM to $OBS_VM_TYPE; restarted it as $current" >&2
+            exit 1
         fi
         "$GCLOUD" compute instances start "$OBS_VM" --project="$PROJECT" --zone="$ZONE" --quiet
     else

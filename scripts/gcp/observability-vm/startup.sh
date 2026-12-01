@@ -44,15 +44,31 @@ docker-credential-gcr configure-docker --registries="${REGISTRY%%/*}" >/dev/null
 
 token() { md instance/service-accounts/default/token | tr -d '\n ' | sed -E 's/.*"access_token":"([^"]+)".*/\1/'; }
 
-# secret <name> <file>: latest version of a Secret Manager secret into <file>; fails when it does not exist.
+# secret <name> <file>: latest version of a Secret Manager secret into <file>. Returns 0 when written and 2 when the
+# secret (or an enabled version) does not exist, HTTP 404. Any other failure (403, 5xx, token or network not ready at
+# boot) is retried with backoff and then stops the script, so a transient error never passes for "not configured".
 # The token goes to curl on stdin (-H @-), so it never appears in a process's command line.
 secret() {
-    local body
-    body="$(printf 'Authorization: Bearer %s\n' "$(token)" | curl -fsS -H @- \
-        "https://secretmanager.googleapis.com/v1/projects/$PROJECT/secrets/$1/versions/latest:access")" || return 1
-    printf '%s' "$body" | tr -d '\n ' | sed -E 's/.*"data":"([^"]+)".*/\1/' | base64 -d > "$2"
-    chmod 644 "$2"
+    local out code attempt
+    for attempt in 1 2 3 4 5 6; do
+        out="$(printf 'Authorization: Bearer %s\n' "$(token 2>/dev/null)" | curl -sS -H @- -w '\n%{http_code}' \
+            "https://secretmanager.googleapis.com/v1/projects/$PROJECT/secrets/$1/versions/latest:access" \
+            2>/dev/null)" || out=$'\n000'
+        code="${out##*$'\n'}"
+        case "$code" in
+            200)
+                printf '%s' "${out%$'\n'*}" | tr -d '\n ' | sed -E 's/.*"data":"([^"]+)".*/\1/' | base64 -d > "$2"
+                chmod 644 "$2"
+                return 0 ;;
+            404) return 2 ;;
+        esac
+        echo "observability: reading secret $1 returned HTTP $code (attempt $attempt of 6)" >&2
+        sleep $((attempt * 5))
+    done
+    return 1
 }
+
+fail() { echo "observability: $*" >&2; exit 1; }
 
 run() {  # run <name> <docker run arguments...>: replace the container with a fresh one
     local name="$1"; shift
@@ -60,18 +76,6 @@ run() {  # run <name> <docker run arguments...>: replace the container with a fr
     docker run -d --name "$name" --network host --restart unless-stopped \
         --log-opt max-size=10m --log-opt max-file=3 "$@" >/dev/null
 }
-
-# Alertmanager: with the secret alertmanager-config, the full config (and the SMTP password it reads from a file) at
-# the paths the Cloud Run deployment used; without it, the baked-in config that only shows alerts in Grafana.
-alertmanager=()
-rm -f "$SECRETS/alertmanager/alertmanager.yml" "$SECRETS/smtp/password"
-if secret alertmanager-config "$SECRETS/alertmanager/alertmanager.yml"; then
-    secret alertmanager-smtp-password "$SECRETS/smtp/password" || true
-    alertmanager=(-v "$SECRETS/alertmanager:/etc/alertmanager/secret:ro" -v "$SECRETS/smtp:/etc/alertmanager/smtp:ro"
-                  -e ALERTMANAGER_CONFIG=/etc/alertmanager/secret/alertmanager.yml)
-fi
-run alertmanager "${alertmanager[@]}" -v "$STATE/alertmanager:/alertmanager" -e EXTERNAL_URL="$EXTERNAL_URL" \
-    "$REGISTRY/alertmanager:$TAG"
 
 # Cloud Run, Cloud SQL and log-based metrics from Cloud Monitoring; arguments are comma-separated in the metadata.
 IFS=',' read -r -a stackdriver_args <<< "$STACKDRIVER_ARGS"
@@ -89,5 +93,32 @@ run prometheus -v "$STATE/prometheus:/prometheus" \
     -e EXTERNAL_URL="$EXTERNAL_URL" \
     "$REGISTRY/prometheus:$TAG"
 
+# Alertmanager last, so that if its secrets cannot be read the rest still runs and the failure is visible: Grafana and
+# Prometheus show Alertmanager down (up{job="alertmanager"} 0) and this script's error is in the boot log. With the
+# secret alertmanager-config, the full config (and the SMTP password it reads from a file) at the paths the Cloud Run
+# deployment used; only when that secret does not exist (404), the baked-in config that shows alerts in Grafana only.
+alertmanager=()
+rm -f "$SECRETS/alertmanager/alertmanager.yml" "$SECRETS/smtp/password"
+status=0
+secret alertmanager-config "$SECRETS/alertmanager/alertmanager.yml" || status=$?
+case "$status" in
+    0)
+        smtp=0
+        secret alertmanager-smtp-password "$SECRETS/smtp/password" || smtp=$?
+        if [ "$smtp" = 1 ]; then
+            docker rm -f alertmanager >/dev/null 2>&1 || true
+            fail "secret alertmanager-smtp-password could not be read; Alertmanager not started"
+        fi
+        alertmanager=(-v "$SECRETS/alertmanager:/etc/alertmanager/secret:ro"
+                      -v "$SECRETS/smtp:/etc/alertmanager/smtp:ro"
+                      -e ALERTMANAGER_CONFIG=/etc/alertmanager/secret/alertmanager.yml) ;;
+    2) echo "observability: no secret alertmanager-config; alerts are shown in Grafana only" >&2 ;;
+    *)
+        docker rm -f alertmanager >/dev/null 2>&1 || true
+        fail "secret alertmanager-config could not be read; Alertmanager not started (no fallback config)" ;;
+esac
+run alertmanager "${alertmanager[@]}" -v "$STATE/alertmanager:/alertmanager" -e EXTERNAL_URL="$EXTERNAL_URL" \
+    "$REGISTRY/alertmanager:$TAG"
+
 docker image prune -f >/dev/null || true
-echo "observability: alertmanager, stackdriver, blackbox and prometheus started ($TAG)"
+echo "observability: stackdriver, blackbox, prometheus and alertmanager started ($TAG)"
