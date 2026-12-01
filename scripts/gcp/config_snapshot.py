@@ -349,14 +349,24 @@ def main() -> int:
     mode.add_argument("--check", metavar="FILE", help="compare the live configuration with a committed snapshot")
     args = parser.parse_args()
     try:
-        live = snapshot()
-        assert_redacted(live)
+        return run(args)
     except subprocess.CalledProcessError as exc:
         print(f"gcloud failed ({' '.join(exc.cmd[1:4])} ...): {(exc.stderr or '').strip()[:500]}", file=sys.stderr)
-        return 2
-    except (SnapshotError, OSError) as exc:  # OSError: gcloud not installed or not on PATH
-        print(f"snapshot failed: {exc}", file=sys.stderr)
-        return 2
+    except (SnapshotError, OSError, ValueError, KeyError, AttributeError, TypeError) as exc:
+        # OSError: gcloud not installed or not on PATH, a snapshot path that does not exist or cannot be written.
+        # ValueError (json.JSONDecodeError), KeyError, AttributeError, TypeError: a broken snapshot file (or one that is
+        # not a JSON object), or gcloud output of an unexpected shape.
+        print(f"snapshot failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+    return 2
+
+
+def run(args) -> int:
+    committed = None
+    if args.check:  # read first, so a mistyped path fails before the minute of gcloud calls
+        committed = json.loads(pathlib.Path(args.check).read_text(encoding="utf-8"))
+        committed = {k: v for k, v in committed.items() if k not in ("generated_at", "generator")}
+    live = snapshot()
+    assert_redacted(live)
     if args.write:
         doc = {"generated_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                "generator": "scripts/gcp/config_snapshot.py", **live}
@@ -365,8 +375,6 @@ def main() -> int:
             f.write(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
         print(f"written {args.write}")
         return 0
-    committed = json.loads(pathlib.Path(args.check).read_text(encoding="utf-8"))
-    committed = {k: v for k, v in committed.items() if k not in ("generated_at", "generator")}
     changes = diff(committed, live)
     if not changes:
         print("no drift: the live configuration matches", args.check)
@@ -374,7 +382,6 @@ def main() -> int:
     print(f"{len(changes)} difference(s) from {args.check}:")
     print("\n".join(changes))
     return 1
-
 
 if __name__ == "__main__":
     sys.exit(main())

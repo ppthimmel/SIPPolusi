@@ -1,8 +1,10 @@
 # Manifest rilis final (TI-DO-10)
 
-Keadaan yang dibekukan pada **1 Desember 2026, 08.51 UTC** (`config-snapshot.json`, `generated_at`), proyek GCP
+Keadaan yang dibekukan pada **1 Desember 2026, 08.51 UTC**, proyek GCP
 `sippolusi` (nomor 87531247158), region `asia-southeast2`. Setiap versi di bawah dapat dipetakan ke commit atau
-artefaknya; digest dan konfigurasi lengkapnya ada di [`config-snapshot.json`](config-snapshot.json).
+artefaknya; digest dan konfigurasi lengkapnya ada di [`config-snapshot.json`](config-snapshot.json). Snapshot itu
+ditulis ulang pada 09.16 UTC (`generated_at`) setelah review PR #130: hanya nama kolom `secret_mounts` menjadi
+`volume_mounts`, tanpa perubahan konfigurasi.
 
 **Commit yang berjalan.** Image aplikasi dibangun CI dari commit `61d63e97c471` (merge PR #128) dan diberi tag SHA
 lengkapnya. Kepala `dev` saat pembekuan adalah `349f163` (merge PR #129). Selisih keduanya hanya `scripts/gcp/` dan

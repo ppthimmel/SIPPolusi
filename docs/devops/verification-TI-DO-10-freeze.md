@@ -35,7 +35,8 @@ pembacaan GCP memakai perintah `gcloud describe`/`list` (hanya baca); tidak ada 
 ## 2. Snapshot teredaksi
 
 `python3 scripts/gcp/config_snapshot.py --write docs/devops/freeze/config-snapshot.json`, 1 Desember 08.51 UTC
-(±60 detik):
+(±60 detik). Ditulis ulang 09.16 UTC (`generated_at`) setelah review PR #130: hanya `secret_mounts` menjadi
+`volume_mounts`.
 
 | Bagian | Isi |
 |---|---|
@@ -63,6 +64,7 @@ Pemeriksaan isi berkas (23.327 bita):
 | `--check` terhadap salinan yang diubah: `minScale` pushgateway, `THREADS` Data Worker, `disabled` aturan deny | 3 perbedaan dengan jalur tepat, misalnya `~ cloud_run_jobs.data-worker.containers[0].env.THREADS: "4" -> "2"`; kode keluar 1 |
 | `--check` lagi setelah perubahan format *diff* | `no drift`, kode keluar 0 |
 | `--check` tanpa `gcloud` di `PATH` | `snapshot failed: … 'gcloud'`, kode keluar 2 (bukan 1) |
+| `--check` dengan jalur snapshot salah, berkas JSON rusak, atau JSON yang bukan objek | `snapshot failed: FileNotFoundError` / `JSONDecodeError` / `AttributeError`, kode keluar 2, sebelum panggilan `gcloud` |
 | Snapshot ditulis ulang setelah review (`secret_mounts` → `volume_mounts`) | hanya nama kolom berubah; `--check` `no drift`; tanpa CRLF |
 
 ## 4. Penjaga changelog di CI

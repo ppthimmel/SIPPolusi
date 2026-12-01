@@ -1,6 +1,7 @@
 # Changelog SIPPolusi
 
-Konfigurasi dibekukan pada **1 Desember 2026, 08.51 UTC** (TI-DO-10, issue #33). Keadaannya tercatat di
+Konfigurasi dibekukan pada **1 Desember 2026, 08.51 UTC** (TI-DO-10, issue #33); snapshot ditulis ulang 09.16 UTC
+dengan nama kolom yang diperbaiki saja. Keadaannya tercatat di
 [`docs/devops/freeze/`](docs/devops/freeze/README.md): manifest rilis, snapshot konfigurasi teredaksi, dan templat
 rahasia. Pemulihan: [`docs/devops/recovery-runbook.md`](docs/devops/recovery-runbook.md).
 
@@ -17,8 +18,9 @@ Format: `- YYYY-MM-DD — <PR atau perintah>: <apa yang berubah dan alasannya>. 
 
 - 2026-12-01 — PR #130: `src/frontend/Dockerfile` menyalin `package-lock.json` dan memakai `npm ci`, sehingga image
   frontend dibangun persis dari versi yang dikunci (misalnya `rollup` 4.64.0, bukan versi terbaru saat build). Alasan:
-  isu terbuka 3, *deploy* `349f163` gagal. Snapshot: perbarui setelah *deploy* CI dari merge PR ini (tag dan digest
-  semua image aplikasi berganti).
+  isu terbuka 3, *deploy* `349f163` gagal. Frontend kini hanya memakai npm: `pnpm-lock.yaml` (versi paketnya sama)
+  dihapus dan diabaikan git, supaya kedua *lockfile* tidak menyimpang dan membuat `npm ci` gagal. Snapshot: perbarui
+  setelah *deploy* CI dari merge PR ini (tag dan digest semua image aplikasi berganti).
 
 ## 1.0.0 — Pembekuan konfigurasi (1 Desember 2026)
 
