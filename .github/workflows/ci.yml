@@ -7,6 +7,8 @@
 #               against a throwaway PostGIS
 #   regression  final path: Data Worker -> Backend cache flow on PostGIS 18 and
 #               an end-to-end smoke test through the gateway (compose)
+#   config      a pull request that changes deployment configuration must also
+#               update CHANGELOG.md (configuration freeze, TI-DO-10)
 #   ci-passed   single required check; Railway ("Wait for CI") deploys a
 #               commit pushed to dev/main only after this workflow succeeds
 #
@@ -341,10 +343,29 @@ jobs:
           path: ${{ env.REPORTS }}
           retention-days: 14
 
+  # Configuration freeze (TI-DO-10, docs/devops/freeze/README.md): deployment configuration may change only with a
+  # CHANGELOG.md entry. On pushes the check has nothing to compare and passes.
+  config-changelog:
+    name: test / config changelog
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Unit tests of the check
+        run: python3 -m unittest discover -s scripts/ci -p 'test_*.py'
+      - name: Deployment configuration changes carry a CHANGELOG entry
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/ci/check_config_changelog.py "$BASE" "$HEAD"
+
   ci-passed:
     name: ci-passed
     if: always()
-    needs: [build, test-observability, test-backend, test-data-worker, regression]
+    needs: [build, test-observability, test-backend, test-data-worker, regression, config-changelog]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
