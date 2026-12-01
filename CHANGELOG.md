@@ -15,7 +15,10 @@ juga dicatat di sini, lalu snapshot diperbarui:
 
 Format: `- YYYY-MM-DD — <PR atau perintah>: <apa yang berubah dan alasannya>. Snapshot: diperbarui/tidak perlu.`
 
-_Belum ada perubahan._
+- 2026-12-01 — PR #130: `src/frontend/Dockerfile` menyalin `package-lock.json` dan memakai `npm ci`, sehingga image
+  frontend dibangun persis dari versi yang dikunci (misalnya `rollup` 4.64.0, bukan versi terbaru saat build). Alasan:
+  isu terbuka 3, *deploy* `349f163` gagal. Snapshot: perbarui setelah *deploy* CI dari merge PR ini (tag dan digest
+  semua image aplikasi berganti).
 
 ## 1.0.0 — Pembekuan konfigurasi (1 Desember 2026)
 
@@ -52,8 +55,8 @@ Rilis final untuk penyerahan proyek. Versi setiap layanan dan model: [manifest](
    - Build `349f163` berjalan dua menit setelah `rollup` 4.69.2 terbit (08.41.59 UTC), sebelum *tarball*-nya tersedia
      di CDN npm (HTTP 404). Commit itu sendiri tidak mengubah frontend, dan produksi tetap di `61d63e9` (kode aplikasi
      sama).
-   - Perbaikan: salin `package-lock.json` dan pakai `npm ci`, lalu jalankan ulang *Deploy to GCP*, catat di
-     "Setelah pembekuan", dan perbarui snapshot.
+   - Diperbaiki di PR #130 (lihat "Setelah pembekuan"): `package-lock.json` disalin dan dipasang dengan `npm ci`.
+     *Deploy* CI dari merge PR itu menggantikan yang gagal.
 4. **`VITE_GPS_SPOOF=on` masih aktif** di build frontend (`deploy-gcp.yml`). Ini sementara untuk evaluasi usability,
    yang selesai 30 November.
 5. **Server GEOS-CF NCCS tidak stabil.**
