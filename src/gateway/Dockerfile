@@ -15,10 +15,12 @@ RUN chmod +x /docker-entrypoint.d/05-proxy-token.envsh /docker-entrypoint.d/10-v
 # GATEWAY_PROXY_TOKEN: shared with the frontend so the gateway trusts the browser
 # address it forwards (docker-entrypoint.d/05-proxy-token.envsh; empty = random).
 # Only these variables are substituted, so nginx's own $variables are safe.
+# GATEWAY_CLIENT_ADDRESS_HEADER: X-Forwarded-For on Cloud Run, X-Real-IP on Railway (templates/default.conf.template).
 ENV PORT=8080 \
     GATEWAY_UPSTREAM_TIMEOUT_S=10 \
+    GATEWAY_CLIENT_ADDRESS_HEADER=X-Forwarded-For \
     NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
-    NGINX_ENVSUBST_FILTER="^(PORT|CACHE_API_UPSTREAM|GATEWAY_UPSTREAM_TIMEOUT_S|NGINX_LOCAL_RESOLVERS|GATEWAY_PROXY_TOKEN)$"
+    NGINX_ENVSUBST_FILTER="^(PORT|CACHE_API_UPSTREAM|GATEWAY_UPSTREAM_TIMEOUT_S|NGINX_LOCAL_RESOLVERS|GATEWAY_PROXY_TOKEN|GATEWAY_CLIENT_ADDRESS_HEADER)$"
 
 EXPOSE 8080
 

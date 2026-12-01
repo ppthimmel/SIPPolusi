@@ -1,10 +1,10 @@
-# Browser address: the last X-Forwarded-For entry, which Cloud Run's front end appends for the peer that connected to
-# it (a browser can add entries to the left but not change the last one); without the header, the TCP peer. real_ip
-# with real_ip_recursive off takes that entry when it is a valid address, in NGINX's canonical text. X-Real-IP is not
-# read: nothing in front of this service on Cloud Run sets or strips it (issue #111).
+# Browser address: the last entry of FRONTEND_CLIENT_ADDRESS_HEADER. X-Forwarded-For (default, Cloud Run): its front
+# end appends the peer that connected to it, so a browser can add entries to the left but not change the last one.
+# X-Real-IP on Railway, whose edge overwrites it. Without the header, the TCP peer. real_ip with real_ip_recursive off
+# takes that entry when it is a valid address, in NGINX's canonical text (issue #111).
 set_real_ip_from 0.0.0.0/0;
 set_real_ip_from ::/0;
-real_ip_header X-Forwarded-For;
+real_ip_header ${FRONTEND_CLIENT_ADDRESS_HEADER};
 
 server {
     listen ${PORT};

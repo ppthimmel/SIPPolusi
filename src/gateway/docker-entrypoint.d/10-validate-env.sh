@@ -45,6 +45,12 @@ check_upstream() {
     [ "$port" -ge 1 ] && [ "$port" -le 65535 ] || fail "$name has port $port; the port must be between 1 and 65535"
 }
 
+# Header the client address is read from (templates/default.conf.template, "Client address").
+case "${GATEWAY_CLIENT_ADDRESS_HEADER:-}" in
+    X-Forwarded-For|X-Real-IP ) ;;
+    * ) fail "GATEWAY_CLIENT_ADDRESS_HEADER must be X-Forwarded-For (Cloud Run, the default) or X-Real-IP (Railway)" ;;
+esac
+
 check_upstream CACHE_API_UPSTREAM "${CACHE_API_UPSTREAM:-}" \
     "Railway: http://cache-api.railway.internal:8000 (the service built from src/backend/osm/Dockerfile), compose: http://cache_api:8000"
 
