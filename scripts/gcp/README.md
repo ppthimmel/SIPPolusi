@@ -20,8 +20,9 @@ ds-v0.3.0, sejak 19 November 2026) dan NO₂ `spatial-downscaling-no2:2` (XGBoos
 | `sippolusi-db` | Cloud SQL PostgreSQL 18 + PostGIS, `db-f1-micro`, IP privat saja | | |
 | `sippolusi-mlflow-87531247158` | Cloud Storage | privat | artefak MLflow (`artifacts/`) |
 | `sippolusi-seed-87531247158` | Cloud Storage | privat | graf jalan, set rute, skrip seed |
-| `observability` | Cloud Run, 1 instance selalu menyala | publik (Grafana, login `admin`) | https://observability-87531247158.asia-southeast2.run.app |
-| `pushgateway` | Cloud Run, 1 instance | **internal** | https://pushgateway-87531247158.asia-southeast2.run.app |
+| `observability` | Cloud Run (Grafana), per request, min 0 | publik (Grafana, login `admin`) | https://observability-87531247158.asia-southeast2.run.app |
+| `observability-vm` | Compute Engine e2-small, Container-Optimized OS: Prometheus, Alertmanager, *exporter* | hanya VPC, tanpa IP publik | IP internal `observability-vm-ip` |
+| `pushgateway` | Cloud Run, per request, min 0 | **internal** | https://pushgateway-87531247158.asia-southeast2.run.app |
 
 `/healthz` gateway tidak dapat dipanggil di Cloud Run (jalur berakhiran `z` dicadangkan Google). Gunakan
 `/gateway-health`, misalnya `python scripts/smoke_test.py --gateway <url> --health-path /gateway-health`.
@@ -73,8 +74,9 @@ GitHub.
 - `sippolusi-registry`: menulis/membaca *bucket* MLflow (satu-satunya yang memegang akses ke artefak, seperti di Railway).
 - `sippolusi-app`: Cache API, gateway, frontend, Data Worker, `model-register`. Tanpa akses ke *bucket*.
 - `sippolusi-tools`: *job* seed dan pengemasan, serta pemicu Cloud Scheduler.
-- `sippolusi-observability`: layanan `observability` dan `pushgateway`; `roles/monitoring.viewer` untuk membaca metrik
-  Cloud Monitoring, akses ke secret `grafana-admin-password` (dibuat acak oleh `deploy.sh observability-setup`; baca
+- `sippolusi-observability`: layanan `observability` dan `pushgateway` serta VM `observability-vm`;
+  `roles/monitoring.viewer` untuk membaca metrik Cloud Monitoring, `roles/artifactregistry.reader` (repositori
+  `sippolusi`) untuk menarik *image*, `roles/logging.logWriter` dan `roles/monitoring.metricWriter` untuk agen VM, akses ke secret `grafana-admin-password` (dibuat acak oleh `deploy.sh observability-setup`; baca
   dengan `gcloud secrets versions access latest --secret=grafana-admin-password`) dan, bila ada, `alertmanager-config`
   dan `alertmanager-smtp-password`.
 
@@ -93,8 +95,15 @@ gcloud run jobs execute seed-graph --region asia-southeast2 --wait
 
 ### Observability (issue #112)
 
-Tidak termasuk `all` dan tidak dijalankan CI: revisi baru me-*restart* Prometheus, yang datanya ada di memori instance.
-Rinciannya di [`docs/devops/observability-gcp.md`](../../docs/devops/observability-gcp.md).
+Tidak termasuk `all` dan tidak dijalankan CI. Prometheus, Alertmanager, dan kedua *exporter* berjalan di VM
+`observability-vm` (`scripts/gcp/observability-vm/startup.sh`, dijalankan setiap *boot*); Grafana dan Pushgateway di
+Cloud Run, per request dan berskala ke nol. Rinciannya, termasuk biaya, di
+[`docs/devops/observability-gcp.md`](../../docs/devops/observability-gcp.md).
+
+`observability-setup` idempoten dan membuat IP internal VM (`observability-vm-ip`), Cloud NAT, serta aturan *firewall*
+`sippolusi-observability-allow-grafana` dan `sippolusi-observability-deny-internal`. Proyek yang disiapkan sebelum
+1 Desember 2026 harus menjalankannya ulang sebelum `deploy.sh observability`; tanpa itu `deploy.sh grafana` gagal karena
+IP internal VM belum ada.
 
 Image diberi tag commit asalnya, sehingga revisi yang berjalan dapat ditelusuri ke kode; `deploy.sh observability`
 menolak berjalan tanpa `OBS_IMAGE_TAG`. Jalankan dari *working tree* yang bersih pada commit yang sudah di-*push*.
@@ -105,9 +114,10 @@ for img in prometheus alertmanager pushgateway grafana; do
   gcloud builds submit src/observability/$img --config scripts/gcp/cloudbuild.yaml --region asia-southeast2 \
     --substitutions _IMAGE=$img,_TAG=$TAG
 done
-scripts/gcp/deploy.sh observability-setup                      # sekali, oleh admin: akun layanan, secret, metrik log
-OBS_IMAGE_TAG=$TAG scripts/gcp/deploy.sh observability          # pushgateway + observability
-CACHE_API_SCRAPE=1 OBS_IMAGE_TAG=$TAG scripts/gcp/deploy.sh observability   # hanya selama uji beban (#111)
+scripts/gcp/deploy.sh observability-setup         # oleh admin: akun layanan, secret, metrik log, IP VM, Cloud NAT, firewall
+OBS_IMAGE_TAG=$TAG scripts/gcp/deploy.sh observability             # pushgateway + VM + Grafana
+OBS_IMAGE_TAG=$TAG scripts/gcp/deploy.sh observability-vm          # hanya VM: tulis metadata, stop lalu start
+CACHE_API_SCRAPE=1 OBS_IMAGE_TAG=$TAG scripts/gcp/deploy.sh observability-vm   # hanya selama uji beban (#111)
 ```
 
 **Notifikasi email (Gmail).** Kata sandi SMTP tidak pernah masuk ke berkas konfigurasi atau repositori:
@@ -118,7 +128,8 @@ CACHE_API_SCRAPE=1 OBS_IMAGE_TAG=$TAG scripts/gcp/deploy.sh observability   # ha
    (mengganti: `gcloud secrets versions add alertmanager-smtp-password --data-file=-`).
 3. Salin `src/observability/alertmanager/alertmanager.example.yml`, isi alamat pengirim dan penerima, lalu
    `gcloud secrets create alertmanager-config --data-file=<berkas>` dan hapus salinannya.
-4. `scripts/gcp/deploy.sh observability-setup` (akses secret) lalu `OBS_IMAGE_TAG=<tag> scripts/gcp/deploy.sh observability`.
+4. `scripts/gcp/deploy.sh observability-setup` (akses secret) lalu `OBS_IMAGE_TAG=<tag> scripts/gcp/deploy.sh observability-vm`
+   (VM membaca secret saat *boot*).
 
 Tanpa `alertmanager-config` alert hanya tampil di Grafana.
 
@@ -186,8 +197,10 @@ Image *job* `data-worker:fb30ad5` (`dev` setelah PR #115).
 ## Biaya
 
 GCP **tidak** punya batas keras seperti Railway: atur *budget alert* di Billing. Yang berjalan terus adalah Cloud SQL
-`db-f1-micro`, layanan `observability` (instance-based billing, CPU selalu dialokasikan) dan satu instance `pushgateway`;
-layanan Cloud Run lain berskala ke nol saat tidak dipakai, dan Data Worker dibayar per eksekusi. Probe sintetis setiap
+`db-f1-micro` dan VM `observability-vm` (e2-small, sekitar 13 ribu IDR per hari bersama Cloud NAT); semua layanan Cloud
+Run berskala ke nol saat tidak dipakai, dan Data Worker dibayar per eksekusi. Sampai 1 Desember 2026 `observability`
+dan `pushgateway` berjalan 24 jam di Cloud Run (sekitar 50 ribu IDR per hari, `docs/devops/observability-gcp.md`
+bagian 8). Probe sintetis setiap
 60 detik membuat `gateway` dan `frontend` tetap punya instance aktif, tetapi keduanya ditagih per request.
 
 ## Windows
