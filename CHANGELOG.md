@@ -33,7 +33,7 @@ Format: `- YYYY-MM-DD — <PR atau perintah>: <apa yang berubah dan alasannya>. 
     *bucket* per instance gateway.
   - Sekarang alamat klien adalah entri terakhir `X-Forwarded-For` (lewat `real_ip`; ditambahkan front end Cloud Run,
     tidak dapat diubah klien), atau `X-Sippolusi-Client-IP` bila `X-Sippolusi-Proxy-Token` sama dengan
-    `GATEWAY_PROXY_TOKEN`. Frontend mengirim keduanya untuk browser. `X-Real-IP` tidak dibaca lagi.
+    `GATEWAY_PROXY_TOKEN`. Frontend mengirim keduanya untuk browser. `X-Real-IP` tidak dibaca lagi di Cloud Run.
   - Secret baru `gateway-proxy-token` untuk `gateway` dan `frontend`, dibuat oleh `deploy.sh app-setup` (sekali, admin,
     sebelum *deploy*; dibuat 1 Desember). Versinya dipatok (`PROXY_TOKEN_VERSION=1` di `deploy.sh`) agar kedua layanan
     selalu memegang token yang sama; rotasi di `src/gateway/README.md`. Token tidak diteruskan ke Cache API.
