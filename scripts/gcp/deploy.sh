@@ -36,6 +36,10 @@ OBS_VM_TAG="sippolusi-observability-vm"   # firewall target: the VM
 # way to admit Grafana alone. Outside 10.128.0.0/9 (auto-mode subnets) and the Cloud SQL peering range 10.92.64.0/20.
 GRAFANA_SUBNET="observability-grafana"
 GRAFANA_RANGE="10.93.0.0/26"
+# gateway-proxy-token version, pinned so the gateway and the frontend always hold the same token: with :latest, instances
+# started after a new version would disagree, and every browser would silently share the frontend's bucket again.
+# Rotation: add a version, raise this number, and deploy both services (src/gateway/README.md, "Client address").
+PROXY_TOKEN_VERSION=1
 # Deterministic Cloud Run URL: https://<service>-<project number>.<region>.run.app
 url() { echo "https://$1-$NUMBER.$REGION.run.app"; }
 # Direct VPC egress: private ranges (Cloud SQL private IP) and, through the private run.app DNS zone and
@@ -77,7 +81,7 @@ gateway() {
     "$GCLOUD" run deploy gateway "${COMMON[@]}" --image="$IMAGES/gateway:$TAG" \
         --service-account="$APP_SA" --ingress=all --allow-unauthenticated "${VPC[@]}" \
         --cpu=1 --memory=256Mi --min-instances=0 --max-instances=2 --timeout=60 \
-        --set-secrets=GATEWAY_PROXY_TOKEN=gateway-proxy-token:latest \
+        --set-secrets="GATEWAY_PROXY_TOKEN=gateway-proxy-token:$PROXY_TOKEN_VERSION" \
         --set-env-vars="CACHE_API_UPSTREAM=$(url cache-api):443,GATEWAY_UPSTREAM_TIMEOUT_S=43"
 }
 
@@ -85,7 +89,7 @@ frontend() {
     "$GCLOUD" run deploy frontend "${COMMON[@]}" --image="$IMAGES/frontend:$TAG" \
         --service-account="$APP_SA" --ingress=all --allow-unauthenticated \
         --cpu=1 --memory=256Mi --min-instances=0 --max-instances=2 --timeout=60 \
-        --set-secrets=GATEWAY_PROXY_TOKEN=gateway-proxy-token:latest \
+        --set-secrets="GATEWAY_PROXY_TOKEN=gateway-proxy-token:$PROXY_TOKEN_VERSION" \
         --set-env-vars="GATEWAY_UPSTREAM=$(url gateway),ENVIRONMENT=DEV"
 }
 

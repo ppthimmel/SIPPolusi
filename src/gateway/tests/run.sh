@@ -139,7 +139,7 @@ fi
 # GATEWAY_PROXY_TOKEN: unset gives a random token in the config (never an empty one, which would trust every request
 # without the header); an invalid value stops the start without printing it.
 if out=$(env -u GATEWAY_PROXY_TOKEN /docker-entrypoint.sh nginx -t 2>&1) &&
-    grep -Eq '^ *"[0-9a-f]{64}" 1;' "$RENDERED" && ! grep -q '^ *"" 1;' "$RENDERED"; then
+    grep -Eq '^ *"~\^[0-9a-f]{64}\$" 1;' "$RENDERED" && ! grep -q '^ *"~\^\$" 1;' "$RENDERED"; then
     pass "GATEWAY_PROXY_TOKEN unset renders a random 64-hex token, nginx -t ok"
 else
     fail "GATEWAY_PROXY_TOKEN unset: $out $(grep -n '" 1;' "$RENDERED")"
@@ -155,6 +155,27 @@ for bad in "short1234" "has space but long enough for the limit 1234567" 's3cret
         esac
     fi
 done
+
+# A secret version with a trailing newline still renders (the newline is dropped, not put into the config).
+if out=$(GATEWAY_PROXY_TOKEN="$(printf 'TestProxyToken0123456789abcdefABCDEF\n')" /docker-entrypoint.sh nginx -t 2>&1) &&
+    grep -q '"~^TestProxyToken0123456789abcdefABCDEF\$" 1;' "$RENDERED"; then
+    pass "GATEWAY_PROXY_TOKEN with a trailing newline renders without it, nginx -t ok"
+else
+    fail "GATEWAY_PROXY_TOKEN with a trailing newline: $out"
+fi
+# GATEWAY_CLIENT_ADDRESS_HEADER: X-Real-IP (Railway) renders; anything else stops the start.
+if out=$(GATEWAY_CLIENT_ADDRESS_HEADER=X-Real-IP /docker-entrypoint.sh nginx -t 2>&1) &&
+    grep -q "real_ip_header X-Real-IP;" "$RENDERED"; then
+    pass "GATEWAY_CLIENT_ADDRESS_HEADER=X-Real-IP renders, nginx -t ok"
+else
+    fail "GATEWAY_CLIENT_ADDRESS_HEADER=X-Real-IP: $out"
+fi
+if out=$(GATEWAY_CLIENT_ADDRESS_HEADER=X-Client-IP /docker-entrypoint.sh nginx -t 2>&1); then
+    fail "GATEWAY_CLIENT_ADDRESS_HEADER=X-Client-IP accepted"
+else
+    case "$out" in *"GATEWAY_CLIENT_ADDRESS_HEADER must be"*) pass "GATEWAY_CLIENT_ADDRESS_HEADER other than the two is rejected" ;;
+        *) fail "GATEWAY_CLIENT_ADDRESS_HEADER=X-Client-IP: unexpected output: $out" ;; esac
+fi
 
 # Back to the default for the routing and timeout sections, with a known token for section 4.
 TEST_TOKEN=TestProxyToken0123456789abcdefABCDEF
@@ -480,11 +501,25 @@ done
 [ "$(route_status -H "X-Forwarded-For: 203.0.113.73" -H "X-Sippolusi-Proxy-Token: WrongToken0123456789abcdefABCDEF00" \
     -H "X-Sippolusi-Client-IP: 192.0.2.99")" = 429 ] \
     && pass "with a wrong token, X-Sippolusi-Client-IP is ignored" || fail "X-Sippolusi-Client-IP trusted without the token"
-[ "$(route_status -H "X-Forwarded-For: 203.0.113.74" -H "X-Sippolusi-Client-IP: 192.0.2.30")" = 200 ] && \
-    [ "$(route_status -H "X-Forwarded-For: 203.0.113.74" -H "X-Sippolusi-Proxy-Token: $TEST_TOKEN" \
-        -H "X-Sippolusi-Client-IP: not-an-address")" = 200 ] \
+drain_routes -H "X-Forwarded-For: 203.0.113.74"
+[ "$(route_status -H "X-Forwarded-For: 203.0.113.74" -H "X-Sippolusi-Proxy-Token: $TEST_TOKEN" \
+    -H "X-Sippolusi-Client-IP: not-an-address")" = 429 ] \
     && pass "a client-address header that is not an address falls back to X-Forwarded-For" \
-    || fail "malformed X-Sippolusi-Client-IP"
+    || fail "malformed X-Sippolusi-Client-IP did not fall back to X-Forwarded-For"
+
+LOWER_TOKEN=$(printf '%s' "$TEST_TOKEN" | tr 'A-Z' 'a-z')
+drain_routes -H "X-Forwarded-For: 203.0.113.75"
+[ "$(route_status -H "X-Forwarded-For: 203.0.113.75" -H "X-Sippolusi-Proxy-Token: $LOWER_TOKEN" \
+    -H "X-Sippolusi-Client-IP: 192.0.2.40")" = 429 ] \
+    && pass "the token comparison is case-sensitive" || fail "a lower-cased token was accepted"
+
+curl -s -o /dev/null -D /tmp/headers -X POST -H "X-Forwarded-For: 203.0.113.76" \
+    -H "X-Sippolusi-Proxy-Token: $TEST_TOKEN" -H "X-Sippolusi-Client-IP: 192.0.2.50" "http://127.0.0.1:$PORT/v1/routes"
+if grep -qi '^x-seen-proxy-token:\|^x-seen-client-ip:' /tmp/headers; then
+    fail "the frontend token or client address reached the Cache API"
+else
+    pass "the frontend token and client address are not forwarded to the Cache API"
+fi
 
 # The gateway's health check is never limited.
 got=$(i=0; while [ "$i" -lt 30 ]; do status_of /healthz 198.51.100.10; echo; i=$((i + 1)); done | sort -u | tr '\n' ' ')
