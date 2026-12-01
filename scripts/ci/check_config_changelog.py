@@ -20,7 +20,9 @@ CHANGELOG = "CHANGELOG.md"
 CONFIG = [re.compile(p) for p in (
     r"^scripts/gcp/",                          # deploy.sh, jobs, VM startup script, monitoring, WIF, snapshot tool
     r"^\.github/workflows/deploy-gcp\.yml$",   # what CI deploys and how
+    r"^\.github/workflows/ci\.yml$",           # when and from which branch it deploys (deploy-gcp job, ci-passed)
     r"^src/gateway/(?!tests/)",                # NGINX configuration and templates
+    r"^src/frontend/default\.conf\.template$",  # the frontend image's own NGINX (proxy to GATEWAY_UPSTREAM)
     r"^src/observability/(?!.*/tests/)",       # Prometheus rules, Alertmanager routing, Grafana provisioning
     r"(^|/)Dockerfile[^/]*$",                  # image build configuration
     r"^docs/devops/freeze/config-snapshot\.json$",
@@ -43,8 +45,10 @@ def main(argv: list[str]) -> int:
         print(__doc__.strip().splitlines()[2].strip(), file=sys.stderr)
         return 2
     base, head = argv[1], argv[2]
-    out = subprocess.run(["git", "diff", "--name-only", f"{base}...{head}"], check=True, capture_output=True,
-                         text=True).stdout
+    # --no-renames: a moved file is listed under its old and its new path, so moving configuration out of a
+    # guarded folder still counts as a configuration change.
+    out = subprocess.run(["git", "diff", "--name-only", "--no-renames", f"{base}...{head}"], check=True,
+                         capture_output=True, text=True).stdout
     passes, changed = check([line for line in out.splitlines() if line])
     if not changed:
         print("no deployment configuration changed")

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-01T08:51:05Z",
+  "generated_at": "2026-12-01T09:16:36Z",
   "generator": "scripts/gcp/config_snapshot.py",
   "project": "sippolusi",
   "region": "asia-southeast2",
@@ -294,7 +294,7 @@
             "ROUTE_PACKAGE_OUT": "/tmp/route-policy",
             "ROUTE_SET_DIR": "/seed/route-set"
           },
-          "secret_mounts": [
+          "volume_mounts": [
             "/seed=seed"
           ]
         }
@@ -329,7 +329,7 @@
           "secret_env": {
             "DATABASE_URL": "secret:database-url:latest"
           },
-          "secret_mounts": [
+          "volume_mounts": [
             "/seed=seed"
           ]
         }

@@ -62,14 +62,21 @@ Pemeriksaan isi berkas (23.327 bita):
 | `--check` terhadap snapshot yang baru ditulis | `no drift`, kode keluar 0 |
 | `--check` terhadap salinan yang diubah: `minScale` pushgateway, `THREADS` Data Worker, `disabled` aturan deny | 3 perbedaan dengan jalur tepat, misalnya `~ cloud_run_jobs.data-worker.containers[0].env.THREADS: "4" -> "2"`; kode keluar 1 |
 | `--check` lagi setelah perubahan format *diff* | `no drift`, kode keluar 0 |
+| `--check` tanpa `gcloud` di `PATH` | `snapshot failed: … 'gcloud'`, kode keluar 2 (bukan 1) |
+| Snapshot ditulis ulang setelah review (`secret_mounts` → `volume_mounts`) | hanya nama kolom berubah; `--check` `no drift`; tanpa CRLF |
 
 ## 4. Penjaga changelog di CI
 
 `scripts/ci/check_config_changelog.py`, job `test / config changelog` (dalam `needs` `ci-passed`):
 
-- `python3 -m unittest discover -s scripts/ci -p 'test_*.py'`: **4 lulus**. Yang diuji: jalur konfigurasi; dokumentasi,
-  uji, dan kode aplikasi yang bukan konfigurasi; perubahan konfigurasi tanpa changelog ditolak; perubahan non-konfigurasi
-  lolos.
+- `python3 -m unittest discover -s scripts/ci -p 'test_*.py'`: **5 lulus**. Yang diuji:
+  - jalur konfigurasi, termasuk `ci.yml` dan `src/frontend/default.conf.template`;
+  - dokumentasi, uji, dan kode aplikasi yang bukan konfigurasi;
+  - perubahan konfigurasi tanpa changelog ditolak;
+  - berkas konfigurasi yang dipindahkan tetap dihitung;
+  - perubahan non-konfigurasi lolos.
+- Repositori git sementara: `scripts/gcp/deploy.sh` dipindahkan ke `deploy.sh` dan diubah. Pemeriksa menolak
+  `scripts/gcp/deploy.sh` (`--no-renames`), kode keluar 1.
 - Dijalankan pada rentang PR #129 (`61d63e9...349f163`, sebelum ada changelog): menolak `scripts/gcp/deploy.sh` dan
   `scripts/gcp/observability-vm/startup.sh`, kode keluar 1.
 - PR ini mengubah `scripts/gcp/` bersama `CHANGELOG.md`, jadi lolos.

@@ -6,8 +6,8 @@ rahasia. Pemulihan: [`docs/devops/recovery-runbook.md`](docs/devops/recovery-run
 
 **Aturan setelah pembekuan.** Setiap perubahan pada apa yang di-*deploy* dicatat di bagian "Setelah pembekuan"
 sebelum atau bersama perubahannya: tanggal, PR atau perintah, apa yang berubah, dan alasannya. CI menolak PR yang
-mengubah konfigurasi *deploy* (`scripts/gcp/`, `deploy-gcp.yml`, konfigurasi gateway dan observability, Dockerfile,
-snapshot) tanpa mengubah berkas ini (`scripts/ci/check_config_changelog.py`). Perubahan langsung di GCP (tanpa PR)
+mengubah konfigurasi *deploy* (`scripts/gcp/`, `deploy-gcp.yml`, `ci.yml`, konfigurasi gateway, NGINX frontend dan
+observability, Dockerfile, snapshot) tanpa mengubah berkas ini (`scripts/ci/check_config_changelog.py`). Perubahan langsung di GCP (tanpa PR)
 juga dicatat di sini, lalu snapshot diperbarui:
 `python3 scripts/gcp/config_snapshot.py --write docs/devops/freeze/config-snapshot.json`.
 
@@ -46,9 +46,14 @@ Rilis final untuk penyerahan proyek. Versi setiap layanan dan model: [manifest](
    protection; riwayat SPKU, riwayat siklus, dan registry MLflow tidak dapat dipulihkan bila instance hilang
    (runbook, bagian 1). Keputusan pemilik.
 2. **Budget alert belum dipasang.** Hanya pemilik akun billing yang dapat membuatnya.
-3. **Deploy CI `349f163` gagal.** Registry npm mencantumkan `rollup@4.69.2` sebagai versi terbaru, tetapi
-   *tarball*-nya 404, sehingga build image frontend gagal. Produksi tetap di `61d63e9` (kode aplikasi sama). Jalankan
-   ulang *Deploy to GCP* setelah npm pulih, lalu catat di "Setelah pembekuan" dan perbarui snapshot.
+3. **Build image frontend tidak dapat direproduksi; deploy CI `349f163` gagal karenanya.**
+   - `src/frontend/Dockerfile` hanya menyalin `package.json` lalu menjalankan `npm install`, sehingga
+     `package-lock.json` (yang mengunci `rollup` 4.64.0) diabaikan dan setiap build mengambil versi terbaru.
+   - Build `349f163` berjalan dua menit setelah `rollup` 4.69.2 terbit (08.41.59 UTC), sebelum *tarball*-nya tersedia
+     di CDN npm (HTTP 404). Commit itu sendiri tidak mengubah frontend, dan produksi tetap di `61d63e9` (kode aplikasi
+     sama).
+   - Perbaikan: salin `package-lock.json` dan pakai `npm ci`, lalu jalankan ulang *Deploy to GCP*, catat di
+     "Setelah pembekuan", dan perbarui snapshot.
 4. **`VITE_GPS_SPOOF=on` masih aktif** di build frontend (`deploy-gcp.yml`). Ini sementara untuk evaluasi usability,
    yang selesai 30 November.
 5. **Server GEOS-CF NCCS tidak stabil.**

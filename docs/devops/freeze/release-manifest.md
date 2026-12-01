@@ -7,8 +7,9 @@ artefaknya; digest dan konfigurasi lengkapnya ada di [`config-snapshot.json`](co
 **Commit yang berjalan.** Image aplikasi dibangun CI dari commit `61d63e97c471` (merge PR #128) dan diberi tag SHA
 lengkapnya. Kepala `dev` saat pembekuan adalah `349f163` (merge PR #129). Selisih keduanya hanya `scripts/gcp/` dan
 dokumentasi, tanpa kode aplikasi (`git diff --stat 61d63e9 349f163 -- . ':!docs' ':!scripts/gcp' ':!*.md'` kosong):
-konfigurasi dari #129 sudah diterapkan manual pada 1 Desember, dan *deploy* CI untuk `349f163` gagal karena registry
-npm (lihat [CHANGELOG](../../../CHANGELOG.md), isu terbuka). Image observability dibangun manual dari commit
+konfigurasi dari #129 sudah diterapkan manual pada 1 Desember, dan *deploy* CI untuk `349f163` gagal saat build image
+frontend, karena Dockerfile-nya mengabaikan `package-lock.json` (lihat [CHANGELOG](../../../CHANGELOG.md), isu
+terbuka 3). Image observability dibangun manual dari commit
 `45e7592bf2ed` (26 November, PR #116).
 
 ## Layanan dan job

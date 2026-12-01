@@ -14,12 +14,14 @@ reproduksibilitas penelitian (issue #33).
 ## Snapshot dan pemeriksaan penyimpangan
 
 ```bash
-python3 scripts/gcp/config_snapshot.py --check docs/devops/freeze/config-snapshot.json   # 0: sama, 1: ada perubahan
+python3 scripts/gcp/config_snapshot.py --check docs/devops/freeze/config-snapshot.json   # 0 sama, 1 ada perubahan, 2 gagal
 python3 scripts/gcp/config_snapshot.py --write docs/devops/freeze/config-snapshot.json   # setelah perubahan yang dicatat
 ```
 
-`config_snapshot.py` hanya menjalankan perintah `gcloud describe`/`list`, jadi cukup akun dengan akses baca. Ia tidak
-pernah membaca nilai secret:
+`config_snapshot.py` hanya menjalankan perintah `gcloud describe`/`list`, jadi cukup akun dengan akses baca. Kode
+keluar 2 berarti skrip sendiri gagal (login `gcloud` kedaluwarsa, izin kurang, `gcloud` tidak ada, atau nilai mirip
+rahasia), bukan penyimpangan. Skrip berjalan juga di Windows (`gcloud.cmd`) dan selalu menulis UTF-8 dengan `\n`. Ia
+tidak pernah membaca nilai secret:
 - variabel dari Secret Manager dicatat sebagai `secret:<nama>:latest`;
 - variabel biasa dengan nama mirip rahasia, atau kunci metadata VM seperti itu, menghentikan skrip;
 - seluruh isi dipindai pola kredensial sebelum ditulis atau dibandingkan;
@@ -32,8 +34,9 @@ script* VM dicatat sebagai sha256 dan dibandingkan dengan `scripts/gcp/observabi
 
 1. **Lewat PR.** Perubahan konfigurasi *deploy* masuk lewat PR ke `dev` dengan entri di bagian "Setelah pembekuan"
    `CHANGELOG.md`. Job CI `test / config changelog` (bagian dari `ci-passed`) menolak PR yang mengubah `scripts/gcp/`,
-   `deploy-gcp.yml`, konfigurasi gateway, konfigurasi observability, Dockerfile, atau snapshot tanpa mengubah
-   `CHANGELOG.md`.
+   `deploy-gcp.yml`, `ci.yml` (yang menentukan kapan dan dari cabang mana *deploy* berjalan), konfigurasi gateway,
+   NGINX frontend (`src/frontend/default.conf.template`), konfigurasi observability, Dockerfile, atau snapshot tanpa
+   mengubah `CHANGELOG.md`. Berkas yang dipindahkan dihitung dengan jalur lama dan barunya (`git diff --no-renames`).
 2. **Langsung di GCP** (darurat, *rollback*): catat di `CHANGELOG.md` pada hari yang sama, lalu samakan `dev`.
 3. **Setelah setiap perubahan yang ter-*deploy*:** jalankan `--check`, catat perbedaannya, lalu `--write` dan commit
    snapshot bersama entri changelog. *Deploy* CI dari `dev` mengganti tag dan digest image; itu juga perubahan yang

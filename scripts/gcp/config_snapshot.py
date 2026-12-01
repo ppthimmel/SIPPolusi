@@ -8,8 +8,9 @@
 scaling, network, plain environment variables, secret references), Cloud Scheduler, Cloud SQL, the observability VM,
 the VPC (subnets, firewall rules, Cloud NAT, reserved addresses, private DNS), Secret Manager (names and version
 states), service accounts and their project roles, buckets, Artifact Registry, log-based metrics and the GitHub
-workload identity provider. --check reads the same and prints every difference from the committed snapshot; it exits
-1 on drift, so an untracked change shows up (docs/devops/freeze/README.md).
+workload identity provider. --check reads the same and prints every difference from the committed snapshot
+(docs/devops/freeze/README.md). Exit codes: 0 no drift (or written), 1 drift, 2 the run itself failed (gcloud error,
+expired login, missing permission, or a value that looks like a secret).
 
 Read-only: it only runs gcloud describe/list commands and needs a viewer-level account. Secret values are never read.
 Environment variables that come from Secret Manager are recorded as references; plain values are kept, because the
@@ -25,9 +26,12 @@ import hashlib
 import json
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 
+# On Windows the Cloud SDK installs gcloud.cmd, which subprocess finds only through its full path.
+GCLOUD = shutil.which("gcloud") or "gcloud"
 PROJECT = "sippolusi"
 REGION = "asia-southeast2"
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -40,8 +44,12 @@ CREDENTIAL = re.compile(
 SECRET_NAME = re.compile(r"(?i)(password|passwd|secret|token|api[_-]?key|private[_-]?key|credential)")
 
 
+class SnapshotError(Exception):
+    """The run failed: exit code 2, never mistaken for drift (1)."""
+
+
 def gcloud(*args: str) -> object:
-    cmd = ["gcloud", *args, f"--project={PROJECT}", "--format=json", "--quiet"]
+    cmd = [GCLOUD, *args, f"--project={PROJECT}", "--format=json", "--quiet"]
     out = subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
     return json.loads(out or "null")
 
@@ -68,19 +76,32 @@ def env_entries(container: dict) -> tuple[dict, dict]:
         if ref:
             secrets[e["name"]] = f"secret:{ref.get('name')}:{ref.get('key', 'latest')}"
         elif SECRET_NAME.search(e["name"]):
-            raise SystemExit(f"plain environment variable with a secret-like name: {e['name']} (not recorded)")
+            raise SnapshotError(f"plain environment variable with a secret-like name: {e['name']} (not recorded)")
         else:
             plain[e["name"]] = e.get("value", "")
     return plain, secrets
 
 
+def volume(v: dict) -> str:
+    """name:kind:source of a Cloud Run volume (secret name, or Cloud Storage bucket)."""
+    if "secret" in v:
+        return f"{v.get('name')}:secret:{v['secret'].get('secretName')}"
+    if "csi" in v:
+        return f"{v.get('name')}:gcs:{v['csi'].get('volumeAttributes', {}).get('bucketName', '')}"
+    if "emptyDir" in v:
+        return f"{v.get('name')}:emptyDir"
+    return f"{v.get('name')}:other"
+
+
 def container_view(c: dict, digests: dict) -> dict:
     plain, secrets = env_entries(c)
     limits = c.get("resources", {}).get("limits", {})
+    if c["image"] not in digests:
+        digests[c["image"]] = image_digest(c["image"])
     view = {
         "name": c.get("name"),
         "image": c["image"],
-        "image_digest": digests.setdefault(c["image"], image_digest(c["image"])),
+        "image_digest": digests[c["image"]],
         "cpu": limits.get("cpu"),
         "memory": limits.get("memory"),
         "ports": [p.get("containerPort") for p in c.get("ports", [])],
@@ -88,7 +109,7 @@ def container_view(c: dict, digests: dict) -> dict:
         "args": c.get("args"),
         "env": dict(sorted(plain.items())),
         "secret_env": dict(sorted(secrets.items())),
-        "secret_mounts": sorted(f"{m.get('mountPath')}={m.get('name')}" for m in c.get("volumeMounts", [])),
+        "volume_mounts": sorted(f"{m.get('mountPath')}={m.get('name')}" for m in c.get("volumeMounts", [])),
     }
     return {k: v for k, v in view.items() if v not in (None, [], {})}
 
@@ -110,8 +131,7 @@ def run_services(digests: dict) -> dict:
             "concurrency": t["spec"].get("containerConcurrency"),
             "timeout_s": t["spec"].get("timeoutSeconds"),
             "annotations": {k: ann[k] for k in ANNOTATIONS if k in ann},
-            "volumes": sorted(v.get("name") + ":" + ("secret:" + v["secret"]["secretName"] if "secret" in v else "other")
-                              for v in t["spec"].get("volumes", [])),
+            "volumes": sorted(volume(v) for v in t["spec"].get("volumes", [])),
             "containers": [container_view(c, digests) for c in t["spec"]["containers"]],
         }
     return dict(sorted(out.items()))
@@ -129,10 +149,7 @@ def run_jobs(digests: dict) -> dict:
             "max_retries": task.get("maxRetries"),
             "timeout_s": task.get("timeoutSeconds"),
             "annotations": {k: ann[k] for k in ANNOTATIONS if k in ann},
-            "volumes": sorted(v.get("name") + ":" + ("secret:" + v["secret"]["secretName"] if "secret" in v else
-                                                     ("gcs:" + v["csi"]["volumeAttributes"].get("bucketName", "")
-                                                      if "csi" in v else "other"))
-                              for v in task.get("volumes", [])),
+            "volumes": sorted(volume(v) for v in task.get("volumes", [])),
             "containers": [container_view(c, digests) for c in task["containers"]],
         }
     return dict(sorted(out.items()))
@@ -180,7 +197,7 @@ def compute() -> dict:
                 meta["startup-script"] = {"sha256": sha, "matches": "scripts/gcp/observability-vm/startup.sh"
                                           if sha == script_sha else "differs from scripts/gcp/observability-vm/startup.sh"}
             elif SECRET_NAME.search(item["key"]):
-                raise SystemExit(f"instance metadata key with a secret-like name: {item['key']} (not recorded)")
+                raise SnapshotError(f"instance metadata key with a secret-like name: {item['key']} (not recorded)")
             else:
                 meta[item["key"]] = item["value"]
         boot = next((d for d in vm.get("disks", []) if d.get("boot")), {})
@@ -301,8 +318,8 @@ def assert_redacted(data: dict) -> None:
     text = json.dumps(data)
     match = CREDENTIAL.search(text)
     if match:
-        raise SystemExit("credential-like value found in the snapshot; nothing written (pattern at offset "
-                         f"{match.start()})")
+        raise SnapshotError("credential-like value found in the snapshot; nothing written (pattern at offset "
+                            f"{match.start()})")
 
 
 def diff(old, new, path: str = "") -> list[str]:
@@ -331,15 +348,24 @@ def main() -> int:
     mode.add_argument("--write", metavar="FILE", help="write the redacted snapshot of the live configuration")
     mode.add_argument("--check", metavar="FILE", help="compare the live configuration with a committed snapshot")
     args = parser.parse_args()
-    live = snapshot()
-    assert_redacted(live)
+    try:
+        live = snapshot()
+        assert_redacted(live)
+    except subprocess.CalledProcessError as exc:
+        print(f"gcloud failed ({' '.join(exc.cmd[1:4])} ...): {(exc.stderr or '').strip()[:500]}", file=sys.stderr)
+        return 2
+    except (SnapshotError, OSError) as exc:  # OSError: gcloud not installed or not on PATH
+        print(f"snapshot failed: {exc}", file=sys.stderr)
+        return 2
     if args.write:
         doc = {"generated_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                "generator": "scripts/gcp/config_snapshot.py", **live}
-        pathlib.Path(args.write).write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
+        # UTF-8 and \n on every platform: Windows would otherwise write cp1252 and CRLF, and read it back as drift.
+        with open(args.write, "w", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
         print(f"written {args.write}")
         return 0
-    committed = json.loads(pathlib.Path(args.check).read_text())
+    committed = json.loads(pathlib.Path(args.check).read_text(encoding="utf-8"))
     committed = {k: v for k, v in committed.items() if k not in ("generated_at", "generator")}
     changes = diff(committed, live)
     if not changes:
