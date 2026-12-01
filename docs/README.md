@@ -15,7 +15,9 @@ record a ticket's result on a given date. They are kept as history and are not u
 | CI/CD | [devops/ci-cd.md](devops/ci-cd.md) | [devops/verification-TI-DO-06-ci-cd.md](devops/verification-TI-DO-06-ci-cd.md) |
 | Data Worker schedule | [devops/data-worker-schedule.md](devops/data-worker-schedule.md) | [devops/verification-TI-DO-07-data-worker-schedule.md](devops/verification-TI-DO-07-data-worker-schedule.md) |
 | Registering models from the bucket (Railway job) | [../src/model_registry/README.md](../src/model_registry/README.md#mendaftarkan-model-dari-bucket-railway-ti-do-10b) | [devops/verification-TI-DO-10b-register-from-bucket.md](devops/verification-TI-DO-10b-register-from-bucket.md) |
-| Observability | [devops/observability.md](devops/observability.md), [../src/observability/README.md](../src/observability/README.md) | |
+| Observability | [devops/observability.md](devops/observability.md), [../src/observability/README.md](../src/observability/README.md), GCP: [devops/observability-gcp.md](devops/observability-gcp.md) | |
+| Configuration freeze: release manifest, redacted config snapshot, secrets template, final changelog (TI-DO-10) | [devops/freeze/README.md](devops/freeze/README.md), [../CHANGELOG.md](../CHANGELOG.md) | [devops/verification-TI-DO-10-freeze.md](devops/verification-TI-DO-10-freeze.md) |
+| Recovery and rollback on GCP | [devops/recovery-runbook.md](devops/recovery-runbook.md) | |
 | Model registry (MLflow) | [../src/model_registry/README.md](../src/model_registry/README.md) (registering from the bucket: TI-DO-10b), [../scripts/railway/README.md](../scripts/railway/README.md) (earlier Console procedure) | [experiments/TI-AI-11/railway_registry_evidence.md](experiments/TI-AI-11/railway_registry_evidence.md) |
 
 ## Backend (Cache API) and public API
