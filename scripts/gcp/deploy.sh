@@ -30,7 +30,11 @@ OBS_VM_TYPE="${OBS_VM_TYPE:-e2-small}"     # 2 GiB; e2-micro (1 GiB) is half the
 ZONE="${ZONE:-$REGION-a}"
 ROUTER="sippolusi-router"                 # Cloud NAT: the VM pulls Docker Hub images and Alertmanager sends email
 OBS_VM_TAG="sippolusi-observability-vm"   # firewall target: the VM
-GRAFANA_TAG="sippolusi-grafana"           # firewall source: Grafana's Direct VPC egress, the only client of the VM
+# Grafana's Direct VPC egress uses its own subnet, the firewall source of the VM's allow rule: Cloud Run network tags
+# are not supported in ingress firewall rules, and Direct VPC egress IPs are ephemeral, so a subnet range is the only
+# way to admit Grafana alone. Outside 10.128.0.0/9 (auto-mode subnets) and the Cloud SQL peering range 10.92.64.0/20.
+GRAFANA_SUBNET="observability-grafana"
+GRAFANA_RANGE="10.93.0.0/26"
 # Deterministic Cloud Run URL: https://<service>-<project number>.<region>.run.app
 url() { echo "https://$1-$NUMBER.$REGION.run.app"; }
 # Direct VPC egress: private ranges (Cloud SQL private IP) and, through the private run.app DNS zone and
@@ -136,13 +140,22 @@ observability_setup() {
             --region="$REGION" --auto-allocate-nat-external-ips --nat-all-subnet-ip-ranges
     # Prometheus and Alertmanager have no authentication. default-allow-internal (priority 65534) would open every port
     # of the VM to the whole VPC, including the Cache API, gateway and Data Worker through Direct VPC egress; these two
-    # rules let only Grafana (network tag) reach 9090 and 9093 and drop everything else from inside the VPC.
+    # rules let only Grafana (its own subnet) reach 9090 and 9093 and drop everything else from inside the VPC.
     # IAP SSH (35.235.240.0/20) is outside 10.128.0.0/9 and unaffected.
-    "$GCLOUD" compute firewall-rules describe sippolusi-observability-allow-grafana --project="$PROJECT" \
+    "$GCLOUD" compute networks subnets describe "$GRAFANA_SUBNET" --project="$PROJECT" --region="$REGION" \
         >/dev/null 2>&1 ||
+        "$GCLOUD" compute networks subnets create "$GRAFANA_SUBNET" --project="$PROJECT" --region="$REGION" \
+            --network=default --range="$GRAFANA_RANGE"
+    if "$GCLOUD" compute firewall-rules describe sippolusi-observability-allow-grafana --project="$PROJECT" \
+        >/dev/null 2>&1; then
+        # The first version of this rule used a network tag as its source, which never matches Cloud Run traffic.
+        "$GCLOUD" compute firewall-rules update sippolusi-observability-allow-grafana --project="$PROJECT" \
+            --source-ranges="$GRAFANA_RANGE" --source-tags="" --rules=tcp:9090,tcp:9093
+    else
         "$GCLOUD" compute firewall-rules create sippolusi-observability-allow-grafana --project="$PROJECT" \
             --network=default --direction=INGRESS --priority=900 --action=ALLOW --rules=tcp:9090,tcp:9093 \
-            --source-tags="$GRAFANA_TAG" --target-tags="$OBS_VM_TAG"
+            --source-ranges="$GRAFANA_RANGE" --target-tags="$OBS_VM_TAG"
+    fi
     "$GCLOUD" compute firewall-rules describe sippolusi-observability-deny-internal --project="$PROJECT" \
         >/dev/null 2>&1 ||
         "$GCLOUD" compute firewall-rules create sippolusi-observability-deny-internal --project="$PROJECT" \
@@ -238,8 +251,8 @@ observability_vm() {
 grafana() {
     require_obs_tag
     # Public ingress (login required). Billed per request and scaled to zero: dashboards and the admin user are
-    # provisioned, so a new instance needs no state. Reads Prometheus and Alertmanager on the VM over the VPC; the
-    # network tag is what the VM's firewall admits.
+    # provisioned, so a new instance needs no state. Reads Prometheus and Alertmanager on the VM over the VPC, from its
+    # own subnet, which is what the VM's firewall admits.
     local vm old remove=()
     vm="$(obs_vm_address)"
     # Until 1 December 2026 this service also ran Prometheus, Alertmanager and both exporters as sidecars. Remove any
@@ -251,8 +264,10 @@ grafana() {
         [ "$name" = grafana ] || leftover="${leftover:+$leftover,}$name"
     done
     if [ -n "$leftover" ]; then remove=(--remove-containers="$leftover"); fi
-    "$GCLOUD" run deploy observability "${COMMON[@]}" "${remove[@]}" \
-        --service-account="$OBS_SA" --ingress=all --allow-unauthenticated "${VPC[@]}" --network-tags="$GRAFANA_TAG" \
+    # ${a[@]+"${a[@]}"}: an empty array under set -u is an error in bash 3.2 (macOS).
+    "$GCLOUD" run deploy observability "${COMMON[@]}" ${remove[@]+"${remove[@]}"} \
+        --service-account="$OBS_SA" --ingress=all --allow-unauthenticated \
+        --network=default --subnet="$GRAFANA_SUBNET" --vpc-egress=private-ranges-only --clear-network-tags \
         --min-instances=0 --max-instances=1 --cpu-throttling --timeout=300 \
         --container=grafana --image="$IMAGES/grafana:$OBS_TAG" --port=3000 --cpu=1 --memory=512Mi \
         --set-secrets=GF_SECURITY_ADMIN_PASSWORD=grafana-admin-password:latest \
