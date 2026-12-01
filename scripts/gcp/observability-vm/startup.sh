@@ -46,9 +46,10 @@ chmod 755 "$SECRETS/alertmanager" "$SECRETS/smtp"
 
 # Container-Optimized OS drops every inbound connection except SSH in its host firewall (iptables INPUT). Open the two
 # ports Grafana reads; the VPC firewall rules decide who may reach them, and the exporters stay on 127.0.0.1.
+# -w waits for the xtables lock, which dockerd may hold while it sets up its own rules at boot.
 for port in 9090 9093; do
-    iptables -C INPUT -p tcp --dport "$port" -j ACCEPT 2>/dev/null ||
-        iptables -A INPUT -p tcp --dport "$port" -j ACCEPT
+    iptables -w -C INPUT -p tcp --dport "$port" -j ACCEPT 2>/dev/null ||
+        iptables -w -A INPUT -p tcp --dport "$port" -j ACCEPT
 done
 
 # /root is read-only on Container-Optimized OS; docker reads its credential helper config from $HOME.
