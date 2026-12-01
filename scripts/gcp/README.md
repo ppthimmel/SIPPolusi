@@ -100,7 +100,8 @@ Tidak termasuk `all` dan tidak dijalankan CI. Prometheus, Alertmanager, dan kedu
 Cloud Run, per request dan berskala ke nol. Rinciannya, termasuk biaya, di
 [`docs/devops/observability-gcp.md`](../../docs/devops/observability-gcp.md).
 
-`observability-setup` idempoten dan membuat IP internal VM (`observability-vm-ip`), Cloud NAT, serta aturan *firewall*
+`observability-setup` idempoten dan membuat IP internal VM (`observability-vm-ip`), Cloud NAT, subnet Grafana
+`observability-grafana` (10.93.0.0/26), serta aturan *firewall*
 `sippolusi-observability-allow-grafana` dan `sippolusi-observability-deny-internal`. Proyek yang disiapkan sebelum
 1 Desember 2026 harus menjalankannya ulang sebelum `deploy.sh observability`; tanpa itu `deploy.sh grafana` gagal karena
 IP internal VM belum ada.
