@@ -90,6 +90,31 @@ export interface RouteResponse {
   metadata: RouteMetadata;
 }
 
+/** The three route options of a search, by the travel-time weight α they were computed with:
+ *  "cleanest" α = 0 (exposure only), "balanced" α = 0.5, "fastest" α = 1 (travel time only). */
+export type RouteOptionKey = "cleanest" | "balanced" | "fastest";
+
+export interface RouteOption {
+  /** The option this row is named after and navigates as: the first one (in the order cleanest,
+   *  balanced, fastest) it answers, except that a merged row is never "balanced". */
+  key: RouteOptionKey;
+  /** Every option that gave this same route; duplicates are shown once. */
+  keys: RouteOptionKey[];
+  route: RouteResult;
+}
+
+/** What one search shows: its distinct routes in option order, and the fastest route the
+ *  others are compared with. */
+export interface RouteOptions {
+  options: RouteOption[];
+  fastest: RouteResult;
+  /** Options that could not be computed (their request failed, or the Backend fell back to the
+   *  fastest route); the fastest route stands in for them. */
+  unavailable: RouteOptionKey[];
+  exposureUnit: ExposureUnit;
+  metadata: RouteMetadata;
+}
+
 /** One road segment (zoom >= 14) or aggregated grid cell (zoom < 14). */
 export interface SurfaceFeature {
   geometry: GeoJSON.Geometry;

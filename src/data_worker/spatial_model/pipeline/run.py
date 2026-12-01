@@ -166,6 +166,8 @@ def _run(opts: Options, paths: storage.RunPaths, now: dt.datetime, report: dict,
         state_update["dataset_processed"] = Path(dataset_dir).resolve().relative_to(paths.root.resolve()).as_posix()
         if not backfill.get("skipped"):  # nothing was fetched when the basis was used as it is
             state_update["data_end_utc"] = config_gen.fmt(scope.end_window)
+        elif base_kind != "state":  # the old end time belongs to a basis that is no longer the one used
+            state_update["data_end_utc"] = None
     report["_state_update"] = state_update
 
     def plan():
