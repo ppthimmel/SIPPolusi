@@ -80,6 +80,12 @@ GitHub.
   dengan `gcloud secrets versions access latest --secret=grafana-admin-password`) dan, bila ada, `alertmanager-config`
   dan `alertmanager-smtp-password`.
 
+## Pembekuan konfigurasi (TI-DO-10)
+
+Keadaan yang dibekukan 1 Desember 2026 dan aturan perubahannya: [`docs/devops/freeze/`](../../docs/devops/freeze/README.md).
+Bandingkan GCP dengan snapshot: `python3 scripts/gcp/config_snapshot.py --check docs/devops/freeze/config-snapshot.json`.
+Pemulihan dan *rollback*: [`docs/devops/recovery-runbook.md`](../../docs/devops/recovery-runbook.md).
+
 ## Perintah
 
 ```bash
@@ -210,10 +216,10 @@ bagian 8). Probe sintetis setiap
 `gcloud.cmd` salah mengurai argumen yang berisi spasi bila dipanggil dari Git Bash. Jalankan perintah semacam itu dari
 PowerShell, atau taruh konfigurasi di berkas YAML (`scripts/gcp/jobs/`).
 
-## PM2.5 IDW p = 1 seluruh stasiun (disiapkan 29 November 2026, belum di-deploy)
+## PM2.5 IDW p = 1 seluruh stasiun (di-deploy 1 Desember 2026)
 
-`deploy.sh` kini mengatur `SPATIAL_PM25_VERSION=idw-p1-k0`: Worker menghitung PM2.5 sebagai IDW p = 1 seluruh
-stasiun langsung, tanpa bundle registry (model PM2.5 terbaik pada LOSO ds-v0.4.0). Job `data-worker` yang berjalan
-masih memakai `SPATIAL_PM25_VERSION=production` (`spatial-downscaling-pm25:1`) sampai `deploy.sh` dijalankan ulang.
+`deploy.sh` mengatur `SPATIAL_PM25_VERSION=idw-p1-k0`: Worker menghitung PM2.5 sebagai IDW p = 1 seluruh stasiun
+langsung, tanpa bundle registry (model PM2.5 terbaik pada LOSO ds-v0.4.0). Berjalan di job `data-worker` sejak
+*deploy* 1 Desember 2026 (siklus 08.15 UTC: sumber `idw_p1_all`).
 Kembali ke model terdaftar: atur `SPATIAL_PM25_VERSION=production`. Confidence berbasis galat ikut berlaku pada
 deploy yang sama ([kalibrasi](../../docs/experiments/confidence-calibration-ds-v0.4.0/README.md)).

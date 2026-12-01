@@ -1,0 +1,714 @@
+{
+  "generated_at": "2026-12-01T08:51:05Z",
+  "generator": "scripts/gcp/config_snapshot.py",
+  "project": "sippolusi",
+  "region": "asia-southeast2",
+  "cloud_run_services": {
+    "cache-api": {
+      "revision": "cache-api-00023-8ns",
+      "ingress": "internal",
+      "service_account": "sippolusi-app@sippolusi.iam.gserviceaccount.com",
+      "concurrency": 160,
+      "timeout_s": 120,
+      "annotations": {
+        "autoscaling.knative.dev/maxScale": "2",
+        "run.googleapis.com/cpu-throttling": "false",
+        "run.googleapis.com/startup-cpu-boost": "true",
+        "run.googleapis.com/network-interfaces": "[{\"network\":\"default\",\"subnetwork\":\"default\"}]",
+        "run.googleapis.com/vpc-access-egress": "private-ranges-only"
+      },
+      "volumes": [],
+      "containers": [
+        {
+          "image": "asia-southeast2-docker.pkg.dev/sippolusi/sippolusi/cache-api:61d63e97c471c041f375a67f425f28b244d1b234",
+          "image_digest": "sha256:fabd6e6f9ce844abf16bc01f08c2025edc203494631987344fcb7839848b43c1",
+          "cpu": "2",
+          "memory": "4Gi",
+          "ports": [
+            8080
+          ],
+          "env": {
+            "API_GEOCODING_URL": "https://photon.komoot.io",
+            "ENVIRONMENT": "DEV",
+            "MLFLOW_TRACKING_URI": "https://model-registry-87531247158.asia-southeast2.run.app",
+            "OSM_COMMAND_TIMEOUT_S": "30",
+            "OSM_STATEMENT_TIMEOUT_MS": "25000",
+            "ROUTE_SOLVER_BUDGET_MS": "40000",
+            "ROUTE_SOLVER_FALLBACK_TIMEOUT_MS": "20000",
+            "ROUTE_SOLVER_GATEWAY_TIMEOUT_MS": "43000",
+            "ROUTE_SOLVER_PROVIDER": "morl"
+          },
+          "secret_env": {
+            "DATABASE_URL": "secret:database-url:latest"
+          }
+        }
+      ]
+    },
+    "frontend": {
+      "revision": "frontend-00017-swj",
+      "ingress": "all",
+      "service_account": "sippolusi-app@sippolusi.iam.gserviceaccount.com",
+      "concurrency": 80,
+      "timeout_s": 60,
+      "annotations": {
+        "autoscaling.knative.dev/maxScale": "2",
+        "run.googleapis.com/startup-cpu-boost": "true"
+      },
+      "volumes": [],
+      "containers": [
+        {
+          "image": "asia-southeast2-docker.pkg.dev/sippolusi/sippolusi/frontend:61d63e97c471c041f375a67f425f28b244d1b234",
+          "image_digest": "sha256:6f7f8208c70e6e8d294fd6a59105ce19fcb74295ce92c08f99412457d18580ac",
+          "cpu": "1",
+          "memory": "256Mi",
+          "ports": [
+            8080
+          ],
+          "env": {
+            "ENVIRONMENT": "DEV",
+            "GATEWAY_UPSTREAM": "https://gateway-87531247158.asia-southeast2.run.app"
+          }
+        }
+      ]
+    },
+    "gateway": {
+      "revision": "gateway-00018-266",
+      "ingress": "all",
+      "service_account": "sippolusi-app@sippolusi.iam.gserviceaccount.com",
+      "concurrency": 80,
+      "timeout_s": 60,
+      "annotations": {
+        "autoscaling.knative.dev/maxScale": "2",
+        "run.googleapis.com/startup-cpu-boost": "true",
+        "run.googleapis.com/network-interfaces": "[{\"network\":\"default\",\"subnetwork\":\"default\"}]",
+        "run.googleapis.com/vpc-access-egress": "private-ranges-only"
+      },
+      "volumes": [],
+      "containers": [
+        {
+          "image": "asia-southeast2-docker.pkg.dev/sippolusi/sippolusi/gateway:61d63e97c471c041f375a67f425f28b244d1b234",
+          "image_digest": "sha256:04ba4438d9380f55394e27bbdf49747e9b5f5dfffbb727fed509cdd365b84d10",
+          "cpu": "1",
+          "memory": "256Mi",
+          "ports": [
+            8080
+          ],
+          "env": {
+            "CACHE_API_UPSTREAM": "https://cache-api-87531247158.asia-southeast2.run.app:443",
+            "GATEWAY_UPSTREAM_TIMEOUT_S": "43"
+          }
+        }
+      ]
+    },
+    "model-registry": {
+      "revision": "model-registry-00017-q88",
+      "ingress": "internal",
+      "service_account": "sippolusi-registry@sippolusi.iam.gserviceaccount.com",
+      "concurrency": 80,
+      "timeout_s": 600,
+      "annotations": {
+        "autoscaling.knative.dev/maxScale": "1",
+        "run.googleapis.com/startup-cpu-boost": "true",
+        "run.googleapis.com/network-interfaces": "[{\"network\":\"default\",\"subnetwork\":\"default\"}]",
+        "run.googleapis.com/vpc-access-egress": "private-ranges-only"
+      },
+      "volumes": [],
+      "containers": [
+        {
+          "image": "asia-southeast2-docker.pkg.dev/sippolusi/sippolusi/model-registry:61d63e97c471c041f375a67f425f28b244d1b234",
+          "image_digest": "sha256:4016325053962f8a2b6c187c2f15c5de04d38fcbf96079eee7e7940302805c2a",
+          "cpu": "1",
+          "memory": "1Gi",
+          "ports": [
+            5000
+          ],
+          "env": {
+            "ENVIRONMENT": "DEV",
+            "MLFLOW_ARTIFACTS_DESTINATION": "gs://sippolusi-mlflow-87531247158/artifacts",
+            "MLFLOW_ARTIFACT_ROOT": "mlflow-artifacts:/"
+          },
+          "secret_env": {
+            "MLFLOW_BACKEND_STORE_URI": "secret:mlflow-backend-store-uri:latest"
+          }
+        }
+      ]
+    },
+    "observability": {
+      "revision": "observability-00010-jxq",
+      "ingress": "all",
+      "service_account": "sippolusi-observability@sippolusi.iam.gserviceaccount.com",
+      "concurrency": 40,
+      "timeout_s": 300,
+      "annotations": {
+        "autoscaling.knative.dev/maxScale": "1",
+        "run.googleapis.com/cpu-throttling": "true",
+        "run.googleapis.com/startup-cpu-boost": "true",
+        "run.googleapis.com/network-interfaces": "[{\"network\":\"default\",\"subnetwork\":\"observability-grafana\"}]",
+        "run.googleapis.com/vpc-access-egress": "private-ranges-only"
+      },
+      "volumes": [],
+      "containers": [
+        {
+          "name": "grafana",
+          "image": "asia-southeast2-docker.pkg.dev/sippolusi/sippolusi/grafana:45e7592bf2ed",
+          "image_digest": "sha256:96c6615fb17df6b6ee69d997f4e84e5b89f975610123628fe43dabdab3db3981",
+          "cpu": "1",
+          "memory": "512Mi",
+          "ports": [
+            3000
+          ],
+          "env": {
+            "ALERTMANAGER_URL": "http://10.184.0.2:9093",
+            "GF_SECURITY_ADMIN_USER": "admin",
+            "GF_SERVER_ROOT_URL": "https://observability-87531247158.asia-southeast2.run.app",
+            "PROMETHEUS_URL": "http://10.184.0.2:9090"
+          },
+          "secret_env": {
+            "GF_SECURITY_ADMIN_PASSWORD": "secret:grafana-admin-password:latest"
+          }
+        }
+      ]
+    },
+    "pushgateway": {
+      "revision": "pushgateway-00007-7fl",
+      "ingress": "internal",
+      "service_account": "sippolusi-observability@sippolusi.iam.gserviceaccount.com",
+      "concurrency": 80,
+      "timeout_s": 60,
+      "annotations": {
+        "autoscaling.knative.dev/maxScale": "1",
+        "run.googleapis.com/startup-cpu-boost": "true"
+      },
+      "volumes": [],
+      "containers": [
+        {
+          "image": "asia-southeast2-docker.pkg.dev/sippolusi/sippolusi/pushgateway:45e7592bf2ed",
+          "image_digest": "sha256:6438e857fec546cb40d0a09cbb832484892f54a63d8f680668631cbe7f571aa8",
+          "cpu": "1",
+          "memory": "128Mi",
+          "ports": [
+            9091
+          ]
+        }
+      ]
+    }
+  },
+  "cloud_run_jobs": {
+    "data-worker": {
+      "service_account": "sippolusi-app@sippolusi.iam.gserviceaccount.com",
+      "task_count": 1,
+      "max_retries": 0,
+      "timeout_s": "3000",
+      "annotations": {
+        "run.googleapis.com/network-interfaces": "[{\"network\": \"default\", \"subnetwork\": \"default\"}]",
+        "run.googleapis.com/vpc-access-egress": "private-ranges-only",
+        "run.googleapis.com/execution-environment": "gen2"
+      },
+      "volumes": [],
+      "containers": [
+        {
+          "image": "asia-southeast2-docker.pkg.dev/sippolusi/sippolusi/data-worker:61d63e97c471c041f375a67f425f28b244d1b234",
+          "image_digest": "sha256:9b8c0ddb4ff7a68bc4aefed23e795bd2a684ff4b0886f7c7a574be1a4f3ea5bc",
+          "cpu": "2",
+          "memory": "4Gi",
+          "env": {
+            "DOWNSCALE_KEEP_WINDOWS": "2",
+            "DOWNSCALE_WRITE_CACHE": "1",
+            "ENVIRONMENT": "DEV",
+            "LOG_FORMAT": "json",
+            "MKL_NUM_THREADS": "2",
+            "MLFLOW_TRACKING_URI": "https://model-registry-87531247158.asia-southeast2.run.app",
+            "OMP_NUM_THREADS": "2",
+            "PUSHGATEWAY_URL": "https://pushgateway-87531247158.asia-southeast2.run.app",
+            "SPATIAL_MODEL_CACHE": "/tmp/model-cache",
+            "SPATIAL_NO2_MODEL": "spatial-downscaling-no2",
+            "SPATIAL_NO2_VERSION": "production",
+            "SPATIAL_PM25_MODEL": "spatial-downscaling-pm25",
+            "SPATIAL_PM25_VERSION": "idw-p1-k0",
+            "SPKU_DB_SCHEMA": "ground_truth",
+            "THREADS": "2"
+          },
+          "secret_env": {
+            "DATABASE_URL": "secret:database-url:latest",
+            "EARTHDATA_TOKEN": "secret:earthdata-token:latest"
+          }
+        }
+      ]
+    },
+    "model-register": {
+      "service_account": "sippolusi-app@sippolusi.iam.gserviceaccount.com",
+      "task_count": 1,
+      "max_retries": 0,
+      "timeout_s": "1200",
+      "annotations": {
+        "run.googleapis.com/network-interfaces": "[{\"network\": \"default\", \"subnetwork\": \"default\"}]",
+        "run.googleapis.com/vpc-access-egress": "private-ranges-only",
+        "run.googleapis.com/execution-environment": "gen2"
+      },
+      "volumes": [],
+      "containers": [
+        {
+          "image": "asia-southeast2-docker.pkg.dev/sippolusi/sippolusi/data-worker:61d63e97c471c041f375a67f425f28b244d1b234",
+          "image_digest": "sha256:9b8c0ddb4ff7a68bc4aefed23e795bd2a684ff4b0886f7c7a574be1a4f3ea5bc",
+          "cpu": "1",
+          "memory": "2Gi",
+          "command": [
+            "python"
+          ],
+          "args": [
+            "-m",
+            "spatial_model.training",
+            "railway-job"
+          ],
+          "env": {
+            "MLFLOW_TRACKING_URI": "https://model-registry-87531247158.asia-southeast2.run.app"
+          }
+        }
+      ]
+    },
+    "package-route": {
+      "service_account": "sippolusi-tools@sippolusi.iam.gserviceaccount.com",
+      "task_count": 1,
+      "max_retries": 0,
+      "timeout_s": "1200",
+      "annotations": {
+        "run.googleapis.com/execution-environment": "gen2"
+      },
+      "volumes": [
+        "seed:gcs:sippolusi-seed-87531247158"
+      ],
+      "containers": [
+        {
+          "image": "asia-southeast2-docker.pkg.dev/sippolusi/sippolusi/cache-api:latest",
+          "image_digest": "sha256:fabd6e6f9ce844abf16bc01f08c2025edc203494631987344fcb7839848b43c1",
+          "cpu": "2",
+          "memory": "4Gi",
+          "command": [
+            "sh",
+            "-c"
+          ],
+          "args": [
+            "python /seed/scripts/package_route.py && rm -rf /seed/packaged/route-policy && mkdir -p /seed/packaged && cp -r /tmp/route-policy /seed/packaged/route-policy && ls -R /seed/packaged/route-policy | head -40"
+          ],
+          "env": {
+            "ROUTE_PACKAGE_OUT": "/tmp/route-policy",
+            "ROUTE_SET_DIR": "/seed/route-set"
+          },
+          "secret_mounts": [
+            "/seed=seed"
+          ]
+        }
+      ]
+    },
+    "seed-graph": {
+      "service_account": "sippolusi-tools@sippolusi.iam.gserviceaccount.com",
+      "task_count": 1,
+      "max_retries": 0,
+      "timeout_s": "3600",
+      "annotations": {
+        "run.googleapis.com/network-interfaces": "[{\"network\":\"default\",\"subnetwork\":\"default\"}]",
+        "run.googleapis.com/vpc-access-egress": "private-ranges-only",
+        "run.googleapis.com/execution-environment": "gen2"
+      },
+      "volumes": [
+        "seed:gcs:sippolusi-seed-87531247158"
+      ],
+      "containers": [
+        {
+          "image": "asia-southeast2-docker.pkg.dev/sippolusi/sippolusi/data-worker:latest",
+          "image_digest": "sha256:9b8c0ddb4ff7a68bc4aefed23e795bd2a684ff4b0886f7c7a574be1a4f3ea5bc",
+          "cpu": "2",
+          "memory": "8Gi",
+          "command": [
+            "python",
+            "/seed/scripts/seed_graph.py"
+          ],
+          "env": {
+            "SEED_GRAPH_DIR": "/seed/dataset_processed/OSM"
+          },
+          "secret_env": {
+            "DATABASE_URL": "secret:database-url:latest"
+          },
+          "secret_mounts": [
+            "/seed=seed"
+          ]
+        }
+      ]
+    }
+  },
+  "cloud_scheduler": {
+    "data-worker-hourly": {
+      "schedule": "15 * * * *",
+      "time_zone": "Etc/UTC",
+      "state": "ENABLED",
+      "attempt_deadline": "180s",
+      "uri": "https://run.googleapis.com/v2/projects/sippolusi/locations/asia-southeast2/jobs/data-worker:run",
+      "method": "POST",
+      "auth_service_account": "sippolusi-tools@sippolusi.iam.gserviceaccount.com"
+    }
+  },
+  "cloud_sql": {
+    "sippolusi-db": {
+      "database_version": "POSTGRES_18",
+      "region": "asia-southeast2",
+      "tier": "db-f1-micro",
+      "edition": "ENTERPRISE",
+      "availability": "ZONAL",
+      "activation_policy": "ALWAYS",
+      "disk_gb": "10",
+      "disk_type": "PD_SSD",
+      "disk_autoresize": true,
+      "public_ip": false,
+      "private_network": "default",
+      "backups_enabled": false,
+      "point_in_time_recovery": null,
+      "database_flags": {},
+      "maintenance_window": null,
+      "deletion_protection": false
+    }
+  },
+  "compute_instances": {
+    "observability-vm": {
+      "zone": "asia-southeast2-a",
+      "machine_type": "e2-small",
+      "boot_image": "cos-stable-121-18867-652-94",
+      "boot_disk_type": "pd-standard",
+      "boot_disk_gb": "10",
+      "tags": [
+        "sippolusi-observability-vm"
+      ],
+      "network_ip": "10.184.0.2",
+      "external_ip": false,
+      "service_account": "sippolusi-observability@sippolusi.iam.gserviceaccount.com",
+      "scopes": [
+        "https://www.googleapis.com/auth/cloud-platform"
+      ],
+      "shielded": {
+        "enableIntegrityMonitoring": true,
+        "enableSecureBoot": true,
+        "enableVtpm": true
+      },
+      "metadata": {
+        "google-logging-enabled": "true",
+        "google-monitoring-enabled": "true",
+        "obs-cache-api-url": "",
+        "obs-external-url": "https://observability-87531247158.asia-southeast2.run.app",
+        "obs-image-tag": "45e7592bf2ed",
+        "obs-probe-urls": "gateway=https://gateway-87531247158.asia-southeast2.run.app/gateway-health,frontend=https://frontend-87531247158.asia-southeast2.run.app/",
+        "obs-pushgateway-url": "https://pushgateway-87531247158.asia-southeast2.run.app",
+        "obs-registry": "asia-southeast2-docker.pkg.dev/sippolusi/sippolusi",
+        "obs-retention-size": "2GB",
+        "obs-retention-time": "15d",
+        "obs-stackdriver-args": "--google.project-ids=sippolusi,--monitoring.aggregate-deltas,--monitoring.metrics-interval=5m,--monitoring.metrics-prefixes=run.googleapis.com/request_count,--monitoring.metrics-prefixes=run.googleapis.com/request_latencies,--monitoring.metrics-prefixes=run.googleapis.com/container/instance_count,--monitoring.metrics-prefixes=run.googleapis.com/container/cpu/utilizations,--monitoring.metrics-prefixes=run.googleapis.com/container/memory/utilizations,--monitoring.metrics-prefixes=run.googleapis.com/job/completed_execution_count,--monitoring.metrics-prefixes=cloudsql.googleapis.com/database/up,--monitoring.metrics-prefixes=cloudsql.googleapis.com/database/cpu/utilization,--monitoring.metrics-prefixes=cloudsql.googleapis.com/database/postgresql/num_backends,--monitoring.metrics-prefixes=logging.googleapis.com/user/sippolusi_",
+        "startup-script": {
+          "sha256": "0b8f060a840c7bed459da847a2a46597caafd931818491c477167751aaa76ee8",
+          "matches": "scripts/gcp/observability-vm/startup.sh"
+        }
+      }
+    }
+  },
+  "network": {
+    "subnets": {
+      "default": {
+        "region": "asia-southeast2",
+        "range": "10.184.0.0/20",
+        "private_google_access": true
+      },
+      "observability-grafana": {
+        "region": "asia-southeast2",
+        "range": "10.93.0.0/26",
+        "private_google_access": false
+      }
+    },
+    "firewall_rules": {
+      "default-allow-icmp": {
+        "direction": "INGRESS",
+        "priority": 65534,
+        "disabled": false,
+        "allowed": [
+          {
+            "IPProtocol": "icmp"
+          }
+        ],
+        "source_ranges": [
+          "0.0.0.0/0"
+        ]
+      },
+      "default-allow-internal": {
+        "direction": "INGRESS",
+        "priority": 65534,
+        "disabled": false,
+        "allowed": [
+          {
+            "IPProtocol": "tcp",
+            "ports": [
+              "0-65535"
+            ]
+          },
+          {
+            "IPProtocol": "udp",
+            "ports": [
+              "0-65535"
+            ]
+          },
+          {
+            "IPProtocol": "icmp"
+          }
+        ],
+        "source_ranges": [
+          "10.128.0.0/9"
+        ]
+      },
+      "default-allow-rdp": {
+        "direction": "INGRESS",
+        "priority": 65534,
+        "disabled": false,
+        "allowed": [
+          {
+            "IPProtocol": "tcp",
+            "ports": [
+              "3389"
+            ]
+          }
+        ],
+        "source_ranges": [
+          "0.0.0.0/0"
+        ]
+      },
+      "default-allow-ssh": {
+        "direction": "INGRESS",
+        "priority": 65534,
+        "disabled": false,
+        "allowed": [
+          {
+            "IPProtocol": "tcp",
+            "ports": [
+              "22"
+            ]
+          }
+        ],
+        "source_ranges": [
+          "0.0.0.0/0"
+        ]
+      },
+      "sippolusi-observability-allow-grafana": {
+        "direction": "INGRESS",
+        "priority": 900,
+        "disabled": false,
+        "allowed": [
+          {
+            "IPProtocol": "tcp",
+            "ports": [
+              "9090"
+            ]
+          },
+          {
+            "IPProtocol": "tcp",
+            "ports": [
+              "9093"
+            ]
+          }
+        ],
+        "source_ranges": [
+          "10.93.0.0/26"
+        ],
+        "target_tags": [
+          "sippolusi-observability-vm"
+        ]
+      },
+      "sippolusi-observability-deny-internal": {
+        "direction": "INGRESS",
+        "priority": 1000,
+        "disabled": false,
+        "denied": [
+          {
+            "IPProtocol": "all"
+          }
+        ],
+        "source_ranges": [
+          "10.128.0.0/9"
+        ],
+        "target_tags": [
+          "sippolusi-observability-vm"
+        ]
+      }
+    },
+    "routers": {
+      "sippolusi-router": {
+        "region": "asia-southeast2",
+        "nats": [
+          {
+            "name": "sippolusi-nat",
+            "ip_allocation": "AUTO_ONLY",
+            "source_ranges": "ALL_SUBNETWORKS_ALL_IP_RANGES"
+          }
+        ]
+      }
+    },
+    "addresses": {
+      "observability-vm-ip": {
+        "type": "INTERNAL",
+        "address": "10.184.0.2",
+        "purpose": "GCE_ENDPOINT",
+        "prefix_length": null
+      },
+      "sippolusi-psa-range": {
+        "type": "INTERNAL",
+        "address": "10.92.64.0",
+        "purpose": "VPC_PEERING",
+        "prefix_length": 20
+      }
+    },
+    "dns_zones": {
+      "run-app-private": {
+        "dns_name": "run.app.",
+        "visibility": "private",
+        "records": [
+          "*.run.app. A 199.36.153.8 199.36.153.9 199.36.153.10 199.36.153.11"
+        ]
+      }
+    }
+  },
+  "secret_manager": {
+    "alertmanager-config": {
+      "replication": [
+        "automatic"
+      ],
+      "versions": {
+        "2": "ENABLED",
+        "1": "ENABLED"
+      }
+    },
+    "alertmanager-smtp-password": {
+      "replication": [
+        "automatic"
+      ],
+      "versions": {
+        "2": "ENABLED",
+        "1": "ENABLED"
+      }
+    },
+    "database-url": {
+      "replication": [
+        "userManaged"
+      ],
+      "versions": {
+        "1": "ENABLED"
+      }
+    },
+    "earthdata-token": {
+      "replication": [
+        "automatic"
+      ],
+      "versions": {
+        "1": "ENABLED"
+      }
+    },
+    "grafana-admin-password": {
+      "replication": [
+        "automatic"
+      ],
+      "versions": {
+        "1": "ENABLED"
+      }
+    },
+    "mlflow-backend-store-uri": {
+      "replication": [
+        "userManaged"
+      ],
+      "versions": {
+        "1": "ENABLED"
+      }
+    }
+  },
+  "service_accounts": {
+    "87531247158-compute@developer.gserviceaccount.com": {
+      "display_name": "Default compute service account",
+      "disabled": false,
+      "project_roles": [
+        "roles/cloudbuild.builds.builder"
+      ]
+    },
+    "sippolusi-app@sippolusi.iam.gserviceaccount.com": {
+      "display_name": "sippolusi-app",
+      "disabled": false,
+      "project_roles": []
+    },
+    "sippolusi-deployer@sippolusi.iam.gserviceaccount.com": {
+      "display_name": "sippolusi-deployer",
+      "disabled": false,
+      "project_roles": [
+        "roles/compute.networkViewer",
+        "roles/run.admin"
+      ]
+    },
+    "sippolusi-observability@sippolusi.iam.gserviceaccount.com": {
+      "display_name": "SIPPolusi observability (Prometheus, Grafana)",
+      "disabled": false,
+      "project_roles": [
+        "roles/logging.logWriter",
+        "roles/monitoring.metricWriter",
+        "roles/monitoring.viewer"
+      ]
+    },
+    "sippolusi-registry@sippolusi.iam.gserviceaccount.com": {
+      "display_name": "sippolusi-registry",
+      "disabled": false,
+      "project_roles": []
+    },
+    "sippolusi-tools@sippolusi.iam.gserviceaccount.com": {
+      "display_name": "sippolusi-tools",
+      "disabled": false,
+      "project_roles": []
+    }
+  },
+  "storage_buckets": {
+    "sippolusi-mlflow-87531247158": {
+      "location": "ASIA-SOUTHEAST2",
+      "storage_class": "STANDARD",
+      "uniform_access": true,
+      "public_access_prevention": "enforced",
+      "versioning": null,
+      "lifecycle": null
+    },
+    "sippolusi-seed-87531247158": {
+      "location": "ASIA-SOUTHEAST2",
+      "storage_class": "STANDARD",
+      "uniform_access": true,
+      "public_access_prevention": "enforced",
+      "versioning": null,
+      "lifecycle": null
+    },
+    "sippolusi_cloudbuild": {
+      "location": "US",
+      "storage_class": "STANDARD",
+      "uniform_access": true,
+      "public_access_prevention": "inherited",
+      "versioning": null,
+      "lifecycle": null
+    }
+  },
+  "artifact_registry": {
+    "sippolusi": {
+      "format": "DOCKER",
+      "cleanup_policies": null
+    }
+  },
+  "log_based_metrics": {
+    "sippolusi_gateway_route_latency": {
+      "filter": "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"gateway\" AND jsonPayload.path=\"/v1/routes\" AND jsonPayload.method=\"POST\"",
+      "value_extractor": "EXTRACT(jsonPayload.duration_s)"
+    },
+    "sippolusi_route_inference": {
+      "filter": "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"cache-api\" AND textPayload:\"route_inference request_id=\"",
+      "value_extractor": null
+    }
+  },
+  "workload_identity": {
+    "github/sippolusi-dev": {
+      "state": "ACTIVE",
+      "issuer": "https://token.actions.githubusercontent.com",
+      "attribute_condition": "assertion.repository_id=='1386978923' && assertion.ref=='refs/heads/dev' && assertion.job_workflow_ref=='ppthimmel/SIPPolusi/.github/workflows/deploy-gcp.yml@refs/heads/dev'"
+    }
+  }
+}
