@@ -342,6 +342,12 @@ def test_backfill_dilewati_tidak_memajukan_data_end(monkeypatch, tmp_path):
     state = _state(tmp_path)
     assert report["status"] == "ok" and state["data_end_utc"] is None
     assert state["dataset_processed"] == "base/dataset_processed"
+    # state basis gone, fallback to base/: the old end time must not be kept either
+    (tmp_path / "training/state.json").write_text(json.dumps({"dataset_processed": "runs/gone/dataset_processed",
+                                                              "data_end_utc": "2026-12-01T00:00:00Z",
+                                                              "railway_base": False}))
+    run.run_training_job(_opts(tmp_path, run_id="r-skip2", no_register=True, skip_backfill=True), now=RUN_TIME)
+    assert _state(tmp_path)["data_end_utc"] is None
 
 
 def test_perubahan_railway_base_mengabaikan_basis_state(monkeypatch, tmp_path):
@@ -389,6 +395,24 @@ def test_kunci_basi_12_jam_ditimpa_dengan_peringatan(monkeypatch, tmp_path):
     assert code == 0 and report["status"] == "ok"
     assert any("kunci lama" in w for w in report["warnings"])
     assert not lock.exists()
+
+
+def test_acquire_lock_oserror_dan_balapan_dianggap_locked(tmp_path, monkeypatch):
+    import builtins
+
+    paths = storage.RunPaths(tmp_path, "a")
+    real_open = builtins.open
+
+    def boom(file, mode="r", *a, **k):
+        if str(file).endswith("LOCK") and "x" in mode:
+            raise OSError("precondition failed on close")
+        return real_open(file, mode, *a, **k)
+
+    monkeypatch.setattr(builtins, "open", boom)
+    assert storage.acquire_lock(paths, RUN_TIME) == "locked"
+    monkeypatch.undo()
+    paths.lock.write_text(json.dumps({"run_id": "other", "started_utc": RUN_TIME.isoformat()}))
+    assert storage.acquire_lock(paths, RUN_TIME + dt.timedelta(hours=1)) == "locked"
 
 
 def test_acquire_lock_hasil(tmp_path):

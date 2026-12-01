@@ -52,7 +52,13 @@ def acquire_lock(paths: RunPaths, now: dt.datetime) -> str:
                 json.dump({"run_id": paths.run_id, "started_utc": now.isoformat()}, fh)
         except FileExistsError:
             return False
-        return True
+        except OSError:  # gcsfuse can report an exclusive-create conflict only when the file is closed
+            return False
+        # Lost a race to replace a stale lock? Then the lock on disk is another run's.
+        try:
+            return json.loads(paths.lock.read_text(encoding="utf-8")).get("run_id") == paths.run_id
+        except (OSError, ValueError):
+            return False
 
     if create():
         return "acquired"

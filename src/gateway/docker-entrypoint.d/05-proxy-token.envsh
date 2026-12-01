@@ -1,0 +1,24 @@
+#!/bin/sh
+# Shared token that marks a request as forwarded by our own frontend, which then names the browser's address in
+# X-Sippolusi-Client-IP (see "Client address" in templates/default.conf.template). Sourced by the nginx image
+# entrypoint before the template is rendered, so an export here reaches envsubst.
+#
+# Unset or empty: a random token is generated for this start. Nobody can send it, so the client-address header is
+# never trusted by accident; requests are keyed on X-Forwarded-For instead. A set value must be 32 to 128 letters and
+# digits; it is never printed.
+# A secret version stored with a trailing newline (echo ... | gcloud secrets versions add --data-file=-) still works.
+GATEWAY_PROXY_TOKEN=$(printf '%s' "${GATEWAY_PROXY_TOKEN:-}" | tr -d '\r\n')
+export GATEWAY_PROXY_TOKEN
+if [ -z "$GATEWAY_PROXY_TOKEN" ]; then
+    GATEWAY_PROXY_TOKEN=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
+    export GATEWAY_PROXY_TOKEN
+    echo "gateway: GATEWAY_PROXY_TOKEN not set; X-Sippolusi-Client-IP is not trusted (keyed on X-Forwarded-For)"
+else
+    case "$GATEWAY_PROXY_TOKEN" in
+        *[!A-Za-z0-9]* ) echo "gateway: invalid configuration: GATEWAY_PROXY_TOKEN must be letters and digits only (value not shown)" >&2; exit 1 ;;
+    esac
+    if [ "${#GATEWAY_PROXY_TOKEN}" -lt 32 ] || [ "${#GATEWAY_PROXY_TOKEN}" -gt 128 ]; then
+        echo "gateway: invalid configuration: GATEWAY_PROXY_TOKEN must be 32 to 128 characters (value not shown)" >&2
+        exit 1
+    fi
+fi
