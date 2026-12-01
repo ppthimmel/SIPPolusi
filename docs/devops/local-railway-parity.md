@@ -11,7 +11,7 @@ berbeda, dan cara menyiapkan stack baru sampai rute MORL keluar dari *gateway*.
 | Basis data | `postgis/postgis:18-3.6`, `PGDATA=/var/lib/postgresql/data/pgdata` | sama (volume `postgres18_data`) |
 | Registry | MLflow dengan *artifact proxy* (`MLFLOW_ARTIFACT_ROOT=mlflow-artifacts:/`, `MLFLOW_ARTIFACTS_DESTINATION`) | sama; hanya `model_registry` memegang kunci *object storage* |
 | Klien registry | Data Worker dan Cache API hanya punya `MLFLOW_TRACKING_URI` | sama (kunci S3 dihapus dari contoh env) |
-| Model rute | Cache API `ROUTE_SOLVER_PROVIDER=morl`, anggaran 40.000 ms, *fallback* 20.000 ms, *gateway* 43.000 ms | sama (`src/backend/osm/.env.example`) |
+| Model rute | Cache API `ROUTE_SOLVER_PROVIDER=weighted` (weighted A*; `morl` untuk kebijakan MORL), anggaran 40.000 ms, *fallback* 20.000 ms, *gateway* 43.000 ms | sama (`src/backend/osm/.env.example`) |
 | Data Worker | fitur dari *feature store* langsung, `DOWNSCALE_WRITE_CACHE=1`, simpan 2 window, 4 *thread* | sama (`src/data_worker/.env.example`) |
 | *Gateway* dan Frontend | `GATEWAY_UPSTREAM_TIMEOUT_S=43`, *timeout* Frontend 45.000 ms (saat *build*) | sama |
 | Pencarian lokasi | `API_GEOCODING_URL=https://photon.komoot.io` | sama (boleh dikosongkan agar teks pencarian tidak keluar) |
