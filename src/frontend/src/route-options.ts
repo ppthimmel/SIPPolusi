@@ -75,6 +75,11 @@ export function combineOptions(responses: Partial<Record<RouteOptionKey, RouteRe
     if (twin) twin.keys.push(c.key);
     else options.push({ key: c.key, keys: [c.key], route: c.route });
   }
+  // A merged row is named without "Seimbang" (optionTitle), so it also stands for the option it is
+  // named after: "Paling cepat" navigates and reroutes as the fastest route, not at α = 0.5.
+  for (const o of options) {
+    if (o.keys.length > 1) o.key = o.keys.find((k) => k !== "balanced")!;
+  }
   return { options, fastest, unavailable, exposureUnit: first.exposureUnit, metadata: first.metadata };
 }
 

@@ -95,7 +95,8 @@ export interface RouteResponse {
 export type RouteOptionKey = "cleanest" | "balanced" | "fastest";
 
 export interface RouteOption {
-  /** The first option (in the order cleanest, balanced, fastest) this route answers. */
+  /** The option this row is named after and navigates as: the first one (in the order cleanest,
+   *  balanced, fastest) it answers, except that a merged row is never "balanced". */
   key: RouteOptionKey;
   /** Every option that gave this same route; duplicates are shown once. */
   keys: RouteOptionKey[];

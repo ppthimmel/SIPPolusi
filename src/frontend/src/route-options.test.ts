@@ -67,6 +67,21 @@ describe("combineOptions", () => {
     expect(allFast.options.map((o) => o.keys)).toEqual([["cleanest"], ["balanced", "fastest"]]);
   });
 
+  it("navigates a merged row as the option it is named after, never as balanced (review PR #132)", () => {
+    // Balanced = fastest: the row reads "Paling cepat", so a reroute must ask for α = 1, not α = 0.5.
+    const r = combineOptions({ cleanest: response(route(CLEAN)), balanced: response(route([...FAST])) });
+    expect(r.options.map((o) => o.key)).toEqual(["cleanest", "fastest"]);
+    expect(optionTitle(r.options[1].keys)).toBe("Paling cepat");
+    expect(buildRouteRequest(a, b, "walk", r.options[1].key).preference).toEqual({ alpha: 1, beta: 0 });
+
+    // Cleanest = balanced: "Paling bersih", α = 0.
+    const clean = combineOptions({ cleanest: response(route(CLEAN)), balanced: response(route([...CLEAN])) });
+    expect(clean.options.map((o) => o.key)).toEqual(["cleanest", "fastest"]);
+    // All three the same: named and navigated as the cleanest.
+    const one = combineOptions({ cleanest: response(route([...FAST])), balanced: response(route([...FAST])) });
+    expect(one.options.map((o) => o.key)).toEqual(["cleanest"]);
+  });
+
   it("leaves out an option whose request failed or whose route is the fastest-route fallback", () => {
     const fallback = route(FAST, { routeSource: "baseline", preferenceApplied: false });
     const r = combineOptions({ cleanest: response(fallback), balanced: response(route(BALANCED)) });
