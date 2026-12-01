@@ -30,8 +30,14 @@ Format: `- YYYY-MM-DD — <PR atau perintah>: <apa yang berubah dan alasannya>. 
   tanpa perubahan konfigurasi.
 - 2026-12-01 — PR #130: `src/frontend/Dockerfile` menyalin `package-lock.json` dan memakai `npm ci`, sehingga image
   frontend dibangun persis dari versi yang dikunci (misalnya `rollup` 4.64.0, bukan versi terbaru saat build). Alasan:
-  isu terbuka 3, *deploy* `349f163` gagal. Frontend kini hanya memakai npm: `pnpm-lock.yaml` (versi paketnya sama)
-  dihapus dan diabaikan git, supaya kedua *lockfile* tidak menyimpang dan membuat `npm ci` gagal. Snapshot: perbarui
+  isu terbuka 3, *deploy* `349f163` gagal. Frontend kini hanya memakai npm: `pnpm-lock.yaml` dihapus dan diabaikan
+  git, supaya kedua *lockfile* tidak menyimpang dan membuat `npm ci` gagal.
+  - Kedua *lockfile* tidak identik: 30 dari 130 paket berbeda. `package-lock.json` mengunci versi yang sedikit lebih
+    lama, misalnya `rollup` 4.64.0 (pnpm 4.68.8, ditambah 25 paket platform `@rollup/rollup-*`), `postcss` 8.5.29
+    (8.5.34), `@mapbox/tiny-sdf` 2.2.0 (2.3.0, dibawa `maplibre-gl`), `source-map-js`, dan `@types/estree`.
+  - Yang pernah membangun dengan pnpm menguji versi yang sedikit lebih baru daripada yang akan dikirim image.
+  - Dengan versi `package-lock.json`: `vitest` 212 lulus, `tsc --noEmit` bersih, `npm run build` berhasil.
+  - Versi yang lebih baru dapat diambil dengan `npm update` lalu commit `package-lock.json`. Snapshot: perbarui
   setelah *deploy* CI dari merge PR ini (tag dan digest semua image aplikasi berganti).
 
 ## 1.0.0 — Pembekuan konfigurasi (1 Desember 2026)

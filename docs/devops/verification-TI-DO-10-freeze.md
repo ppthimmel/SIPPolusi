@@ -93,6 +93,10 @@ Pemeriksaan isi berkas (23.327 bita):
   dengan `package.json`;
 - `docker build src/frontend` (tahap `build` dan image akhir) berhasil; di dalam image `rollup` 4.64.0 (versi yang
   dikunci, bukan 4.69.2 yang membuat *deploy* `349f163` gagal), dan `dist/` terbentuk.
+- Dengan versi `package-lock.json` (`rollup` 4.64.0, `postcss` 8.5.29, `@mapbox/tiny-sdf` 2.2.0), di salinan bersih
+  `src/frontend`: `vitest` 19 berkas, 212 uji lulus; `tsc --noEmit` bersih; `npm run build` berhasil.
+- `pnpm-lock.yaml` yang dihapus berbeda pada 30 dari 130 paket (versi sedikit lebih baru), jadi versi yang dikirim
+  image adalah versi `package-lock.json` yang diuji di atas.
 
 ## 6. Keterbatasan
 
