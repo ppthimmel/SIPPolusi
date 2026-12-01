@@ -257,15 +257,15 @@ async def test_per_edge_model_metadata_is_stored_once_and_read_per_edge(writer, 
     assert len(read.weights) == 24
     assert all(w.model_metadata == values[w.edge_id % 2] for w in read.weights)
     assert await pollution.window_model_metadata(read.window) == values[1]  # edge 1, the first by edge_id
-    # A route's own edges: the distinct values of exactly those edges, not the window's first row.
-    edges_meta = pollution.edges_model_metadata
-    assert await edges_meta(read.window, [2, 4, 6]) == [values[0]]
+    # Routes read metadata_id with the weights (no lineage) and look the few distinct ids up.
+    plain = await pollution.read_pollution_weight(BBOX_ALL, lineage=False)
+    ids = {w.metadata_id for w in plain.weights}
+    assert len(ids) == 2 and None not in ids and all(w.model_metadata == {} for w in plain.weights)
+    by_id = await pollution.model_metadata_by_id(ids)
     key = lambda v: json.dumps(v, sort_keys=True)  # noqa: E731 (jsonb does not keep key order)
-    assert sorted(map(key, await edges_meta(read.window, [1, 2, 3]))) == sorted(map(key, values))
-    assert await edges_meta(read.window, []) == []
-    writer.execute("UPDATE pollution.edge_pollution SET model_metadata = %s::jsonb WHERE edge_id = 2",
-                   (json.dumps({"pm25": {"source": "idw_p1_all"}}),))  # legacy row with its own copy
-    assert await edges_meta(read.window, [2]) == [{"pm25": {"source": "idw_p1_all"}}]
+    assert sorted(map(key, by_id.values())) == sorted(map(key, values))
+    assert all(by_id[w.metadata_id] == values[w.edge_id % 2] for w in plain.weights)
+    assert await pollution.model_metadata_by_id([]) == {}
 
 
 async def test_upsert_does_not_duplicate(writer, backend):

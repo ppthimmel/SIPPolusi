@@ -119,7 +119,10 @@ Penyebabnya dua:
   nilai berbeda sekali per run (`pollution.edge_metadata`, dirujuk `edge_pollution.metadata_id`);
   baris yang ditulis sebelumnya masih membawa salinannya sendiri. Planner rute tidak memakainya, jadi
   `read_pollution_weight(..., lineage=False)` tidak membacanya; ketiga kolom itu bernilai bawaan
-  (`None`, `{}`, `None`). `/edge-weights` tetap membaca lineage lengkap.
+  (`None`, `{}`, `None`). `/edge-weights` tetap membaca lineage lengkap. `metadata_id` (satu bilangan
+  per baris) tetap dibaca, sehingga planner mengambil `pollutant_sources` rute dari beberapa baris
+  `edge_metadata` saja (`model_metadata_by_id`, `POLLUTION_PROVENANCE_STATEMENT_TIMEOUT_MS`, bawaan
+  1000 ms). Bila pencarian itu gagal, rute tetap dihitung dengan `pollutant_sources` kosong.
 - **`work_mem` 4 MB:** join ke `osm.road_edge` dan pengurutan tumpah ke disk. Kueri ini kini memakai
   `POLLUTION_WEIGHTS_WORK_MEM` lewat `SET LOCAL`, sehingga koneksi lain di pool tetap memakai bawaan server.
 
