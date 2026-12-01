@@ -247,8 +247,14 @@ Rata-rata pemakaian stack di Cloud Run 5,7 % CPU dan 41 % memori (p95), jadi e2-
 
 Yang tidak berubah: *image*, konfigurasi Prometheus, aturan alert, Alertmanager (secret `alertmanager-config` dan
 `alertmanager-smtp-password` dibaca dari Secret Manager ke tmpfs saat *boot*, tidak pernah ke disk), URL Grafana, dan
-URL Pushgateway yang dipakai Data Worker. Port Prometheus dan Alertmanager hanya terjangkau di dalam VPC
-(`default-allow-internal`); VM tidak punya IP publik.
+URL Pushgateway yang dipakai Data Worker.
+
+Akses: VM tidak punya IP publik. Prometheus dan Alertmanager tidak punya autentikasi, jadi dua aturan *firewall*
+(`deploy.sh observability-setup`) membatasinya: `sippolusi-observability-allow-grafana` (prioritas 900) mengizinkan
+tcp 9090 dan 9093 hanya dari *network tag* `sippolusi-grafana` (Direct VPC egress Grafana), dan
+`sippolusi-observability-deny-internal` (prioritas 1000) menolak semua lalu lintas lain dari 10.128.0.0/9, yang tanpa
+itu dibuka `default-allow-internal`. stackdriver_exporter dan blackbox_exporter hanya mendengarkan 127.0.0.1.
+`OBS_VM_TYPE` berlaku juga untuk VM yang sudah ada: `deploy.sh observability-vm` mengganti tipe mesin saat VM berhenti.
 
 ## Lihat juga
 

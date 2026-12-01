@@ -29,6 +29,8 @@ OBS_VM_IP="observability-vm-ip"           # reserved internal address, read by G
 OBS_VM_TYPE="${OBS_VM_TYPE:-e2-small}"     # 2 GiB; e2-micro (1 GiB) is half the price but tight for Prometheus
 ZONE="${ZONE:-$REGION-a}"
 ROUTER="sippolusi-router"                 # Cloud NAT: the VM pulls Docker Hub images and Alertmanager sends email
+OBS_VM_TAG="sippolusi-observability-vm"   # firewall target: the VM
+GRAFANA_TAG="sippolusi-grafana"           # firewall source: Grafana's Direct VPC egress, the only client of the VM
 # Deterministic Cloud Run URL: https://<service>-<project number>.<region>.run.app
 url() { echo "https://$1-$NUMBER.$REGION.run.app"; }
 # Direct VPC egress: private ranges (Cloud SQL private IP) and, through the private run.app DNS zone and
@@ -86,14 +88,14 @@ model_register() {
 
 # --- Observability (issue #112): Prometheus, Alertmanager, Pushgateway, Grafana. See src/observability/README.md.
 # Deployed by hand, never from `all`. Since 1 December 2026 Prometheus, Alertmanager and the two exporters run on one
-# small Compute Engine VM (observability-vm) instead of an always-on Cloud Run instance: about 12k IDR a day instead of
-# about 50k (docs/devops/observability-gcp.md, "Biaya"). Grafana and Pushgateway stay on Cloud Run, billed per request
-# and scaled to zero.
+# small Compute Engine VM (observability-vm) instead of an always-on Cloud Run instance: about 13k IDR a day instead of
+# about 50k (docs/devops/observability-gcp.md, section 8 "Pemindahan ke VM"). Grafana and Pushgateway stay on Cloud
+# Run, billed per request and scaled to zero.
 
 observability_setup() {
     # Idempotent; needs a project admin. Service account (reads Cloud Monitoring, pulls images, writes the VM's logs),
     # Grafana admin password (random, never printed), log-based metrics in scripts/gcp/monitoring/, and the network
-    # pieces of the VM: a reserved internal IP and Cloud NAT for outbound traffic.
+    # pieces of the VM: a reserved internal IP, Cloud NAT for outbound traffic, and firewall rules.
     "$GCLOUD" iam service-accounts describe "$OBS_SA" --project="$PROJECT" >/dev/null 2>&1 ||
         "$GCLOUD" iam service-accounts create sippolusi-observability --project="$PROJECT" \
             --display-name="SIPPolusi observability (Prometheus, Grafana)"
@@ -132,6 +134,20 @@ observability_setup() {
         --region="$REGION" >/dev/null 2>&1 ||
         "$GCLOUD" compute routers nats create sippolusi-nat --router="$ROUTER" --project="$PROJECT" \
             --region="$REGION" --auto-allocate-nat-external-ips --nat-all-subnet-ip-ranges
+    # Prometheus and Alertmanager have no authentication. default-allow-internal (priority 65534) would open every port
+    # of the VM to the whole VPC, including the Cache API, gateway and Data Worker through Direct VPC egress; these two
+    # rules let only Grafana (network tag) reach 9090 and 9093 and drop everything else from inside the VPC.
+    # IAP SSH (35.235.240.0/20) is outside 10.128.0.0/9 and unaffected.
+    "$GCLOUD" compute firewall-rules describe sippolusi-observability-allow-grafana --project="$PROJECT" \
+        >/dev/null 2>&1 ||
+        "$GCLOUD" compute firewall-rules create sippolusi-observability-allow-grafana --project="$PROJECT" \
+            --network=default --direction=INGRESS --priority=900 --action=ALLOW --rules=tcp:9090,tcp:9093 \
+            --source-tags="$GRAFANA_TAG" --target-tags="$OBS_VM_TAG"
+    "$GCLOUD" compute firewall-rules describe sippolusi-observability-deny-internal --project="$PROJECT" \
+        >/dev/null 2>&1 ||
+        "$GCLOUD" compute firewall-rules create sippolusi-observability-deny-internal --project="$PROJECT" \
+            --network=default --direction=INGRESS --priority=1000 --action=DENY --rules=all \
+            --source-ranges=10.128.0.0/9 --target-tags="$OBS_VM_TAG"
 }
 
 require_obs_tag() {
@@ -177,18 +193,26 @@ observability_vm() {
     metadata="$metadata@obs-stackdriver-args=$args@obs-retention-time=15d@obs-retention-size=2GB"
     metadata="$metadata@google-logging-enabled=true@google-monitoring-enabled=true"
     local startup="$(dirname "$0")/observability-vm/startup.sh"
-    if "$GCLOUD" compute instances describe "$OBS_VM" --project="$PROJECT" --zone="$ZONE" >/dev/null 2>&1; then
+    local current
+    if current="$("$GCLOUD" compute instances describe "$OBS_VM" --project="$PROJECT" --zone="$ZONE" \
+                  --format='value(machineType.basename())' 2>/dev/null)"; then
         # Settings are read at boot: write them, then stop and start (a clean shutdown keeps Prometheus' data).
+        # OBS_VM_TYPE also applies here: the machine type can only change while the VM is stopped.
         "$GCLOUD" compute instances add-metadata "$OBS_VM" --project="$PROJECT" --zone="$ZONE" \
             --metadata="$metadata" --metadata-from-file=startup-script="$startup"
+        "$GCLOUD" compute instances add-tags "$OBS_VM" --project="$PROJECT" --zone="$ZONE" --tags="$OBS_VM_TAG"
         "$GCLOUD" compute instances stop "$OBS_VM" --project="$PROJECT" --zone="$ZONE" --quiet
+        if [ "$current" != "$OBS_VM_TYPE" ]; then
+            "$GCLOUD" compute instances set-machine-type "$OBS_VM" --project="$PROJECT" --zone="$ZONE" \
+                --machine-type="$OBS_VM_TYPE"
+        fi
         "$GCLOUD" compute instances start "$OBS_VM" --project="$PROJECT" --zone="$ZONE" --quiet
     else
         "$GCLOUD" compute instances create "$OBS_VM" --project="$PROJECT" --zone="$ZONE" \
             --machine-type="$OBS_VM_TYPE" --image-family=cos-stable --image-project=cos-cloud \
             --boot-disk-size=10GB --boot-disk-type=pd-standard \
             --network=default --subnet=default --no-address --private-network-ip="$OBS_VM_IP" \
-            --service-account="$OBS_SA" --scopes=cloud-platform \
+            --tags="$OBS_VM_TAG" --service-account="$OBS_SA" --scopes=cloud-platform \
             --shielded-secure-boot --shielded-vtpm --shielded-integrity-monitoring \
             --metadata="$metadata" --metadata-from-file=startup-script="$startup"
     fi
@@ -197,14 +221,31 @@ observability_vm() {
 grafana() {
     require_obs_tag
     # Public ingress (login required). Billed per request and scaled to zero: dashboards and the admin user are
-    # provisioned, so a new instance needs no state. Reads Prometheus and Alertmanager on the VM over the VPC.
-    local vm
+    # provisioned, so a new instance needs no state. Reads Prometheus and Alertmanager on the VM over the VPC; the
+    # network tag is what the VM's firewall admits.
+    local vm old remove=()
     vm="$(obs_vm_address)"
-    "$GCLOUD" run deploy observability "${COMMON[@]}" --image="$IMAGES/grafana:$OBS_TAG" \
-        --service-account="$OBS_SA" --ingress=all --allow-unauthenticated "${VPC[@]}" \
-        --port=3000 --cpu=1 --memory=512Mi --min-instances=0 --max-instances=1 --cpu-throttling --timeout=300 \
+    # Until 1 December 2026 this service also ran Prometheus, Alertmanager and both exporters as sidecars. Remove any
+    # that are left: a leftover Alertmanager still mounts alertmanager-config and would send every alert twice.
+    old="$("$GCLOUD" run services describe observability --project="$PROJECT" --region="$REGION" \
+           --format='value(spec.template.spec.containers[].name)' 2>/dev/null | tr ';,' '  ')" || old=""
+    local name leftover=""
+    for name in $old; do
+        [ "$name" = grafana ] || leftover="${leftover:+$leftover,}$name"
+    done
+    if [ -n "$leftover" ]; then remove=(--remove-containers="$leftover"); fi
+    "$GCLOUD" run deploy observability "${COMMON[@]}" "${remove[@]}" \
+        --service-account="$OBS_SA" --ingress=all --allow-unauthenticated "${VPC[@]}" --network-tags="$GRAFANA_TAG" \
+        --min-instances=0 --max-instances=1 --cpu-throttling --timeout=300 \
+        --container=grafana --image="$IMAGES/grafana:$OBS_TAG" --port=3000 --cpu=1 --memory=512Mi \
         --set-secrets=GF_SECURITY_ADMIN_PASSWORD=grafana-admin-password:latest \
         --set-env-vars="GF_SECURITY_ADMIN_USER=admin,GF_SERVER_ROOT_URL=$(url observability),PROMETHEUS_URL=http://$vm:9090,ALERTMANAGER_URL=http://$vm:9093"
+    old="$("$GCLOUD" run services describe observability --project="$PROJECT" --region="$REGION" \
+           --format='value(spec.template.spec.containers[].name)')"
+    if [ "$old" != grafana ]; then
+        echo "observability still has containers other than grafana: $old" >&2
+        exit 1
+    fi
 }
 
 observability() {

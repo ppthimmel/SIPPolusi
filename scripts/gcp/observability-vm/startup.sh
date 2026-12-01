@@ -3,8 +3,9 @@
 #
 # Runs Prometheus, Alertmanager, stackdriver_exporter and blackbox_exporter on the host network, the same images and
 # settings the Cloud Run sidecars used, with Prometheus and Alertmanager data on the boot disk so it survives restarts.
-# Grafana stays on Cloud Run (service observability) and reads Prometheus and Alertmanager over the VPC; the VM has
-# no external IP, and its ports are reachable only inside the VPC (firewall default-allow-internal).
+# Grafana stays on Cloud Run (service observability) and reads Prometheus and Alertmanager over the VPC. The VM has
+# no external IP; firewall rules (deploy.sh observability-setup) let only Grafana reach 9090 and 9093, and the
+# exporters listen on 127.0.0.1 only.
 #
 # It runs at every boot and reads its settings from instance metadata (obs-*), which deploy.sh writes; deploy.sh
 # stops and starts the VM to apply a new image tag or target list. Secrets are read from Secret Manager into tmpfs
@@ -44,9 +45,10 @@ docker-credential-gcr configure-docker --registries="${REGISTRY%%/*}" >/dev/null
 token() { md instance/service-accounts/default/token | tr -d '\n ' | sed -E 's/.*"access_token":"([^"]+)".*/\1/'; }
 
 # secret <name> <file>: latest version of a Secret Manager secret into <file>; fails when it does not exist.
+# The token goes to curl on stdin (-H @-), so it never appears in a process's command line.
 secret() {
     local body
-    body="$(curl -fsS -H "Authorization: Bearer $(token)" \
+    body="$(printf 'Authorization: Bearer %s\n' "$(token)" | curl -fsS -H @- \
         "https://secretmanager.googleapis.com/v1/projects/$PROJECT/secrets/$1/versions/latest:access")" || return 1
     printf '%s' "$body" | tr -d '\n ' | sed -E 's/.*"data":"([^"]+)".*/\1/' | base64 -d > "$2"
     chmod 644 "$2"
@@ -73,14 +75,16 @@ run alertmanager "${alertmanager[@]}" -v "$STATE/alertmanager:/alertmanager" -e 
 
 # Cloud Run, Cloud SQL and log-based metrics from Cloud Monitoring; arguments are comma-separated in the metadata.
 IFS=',' read -r -a stackdriver_args <<< "$STACKDRIVER_ARGS"
-run stackdriver docker.io/prometheuscommunity/stackdriver-exporter:v0.19.0 "${stackdriver_args[@]}"
+run stackdriver docker.io/prometheuscommunity/stackdriver-exporter:v0.19.0 "${stackdriver_args[@]}" \
+    --web.listen-address=127.0.0.1:9255
 
-run blackbox docker.io/prom/blackbox-exporter:v0.29.0
+run blackbox docker.io/prom/blackbox-exporter:v0.29.0 --config.file=/etc/blackbox_exporter/config.yml \
+    --web.listen-address=127.0.0.1:9115
 
 run prometheus -v "$STATE/prometheus:/prometheus" \
     -e BACKEND_URL= -e CACHE_API_URL="$CACHE_API_URL" -e PUSHGATEWAY_URL="$PUSHGATEWAY_URL" \
-    -e ALERTMANAGER_URL=http://localhost:9093 -e STACKDRIVER_URL=http://localhost:9255 \
-    -e BLACKBOX_URL=http://localhost:9115 -e PROBE_URLS="$PROBE_URLS" \
+    -e ALERTMANAGER_URL=http://localhost:9093 -e STACKDRIVER_URL=http://127.0.0.1:9255 \
+    -e BLACKBOX_URL=http://127.0.0.1:9115 -e PROBE_URLS="$PROBE_URLS" \
     -e RETENTION_TIME="${RETENTION_TIME:-15d}" -e RETENTION_SIZE="${RETENTION_SIZE:-2GB}" \
     -e EXTERNAL_URL="$EXTERNAL_URL" \
     "$REGISTRY/prometheus:$TAG"
