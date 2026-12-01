@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Deploy the SIPPolusi services to Cloud Run (project sippolusi, asia-southeast2). See scripts/gcp/README.md.
 # Usage: scripts/gcp/deploy.sh <registry|cache-api|gateway|frontend|data-worker|model-register|all>
+#        scripts/gcp/deploy.sh app-setup   (once, by an admin: secret gateway-proxy-token)
 #        scripts/gcp/deploy.sh <observability-setup|observability|observability-vm|grafana|pushgateway>
 #        (by hand; not part of `all`, see below)
 # Needs: gcloud signed in, images built with scripts/gcp/cloudbuild.yaml, secrets database-url,
@@ -59,10 +60,24 @@ cache_api() {
         --set-env-vars="ROUTE_SOLVER_PROVIDER=morl,MLFLOW_TRACKING_URI=$(url model-registry),ROUTE_SOLVER_BUDGET_MS=40000,ROUTE_SOLVER_FALLBACK_TIMEOUT_MS=20000,ROUTE_SOLVER_GATEWAY_TIMEOUT_MS=43000,OSM_COMMAND_TIMEOUT_S=30,OSM_STATEMENT_TIMEOUT_MS=25000,API_GEOCODING_URL=https://photon.komoot.io,ENVIRONMENT=DEV"
 }
 
+app_setup() {
+    # Idempotent; needs a project admin, once before the first deploy that uses it. gateway-proxy-token: shared by the
+    # frontend and the gateway, so the gateway trusts the browser address the frontend forwards (src/gateway/README.md,
+    # "Client address"). 48 random letters and digits, never printed; sippolusi-app (both services) may read it.
+    if ! "$GCLOUD" secrets describe gateway-proxy-token --project="$PROJECT" >/dev/null 2>&1; then
+        head -c 96 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 48 |
+            "$GCLOUD" secrets create gateway-proxy-token --project="$PROJECT" --replication-policy=automatic \
+                --data-file=-
+    fi
+    "$GCLOUD" secrets add-iam-policy-binding gateway-proxy-token --project="$PROJECT" \
+        --member="serviceAccount:$APP_SA" --role=roles/secretmanager.secretAccessor --quiet >/dev/null
+}
+
 gateway() {
     "$GCLOUD" run deploy gateway "${COMMON[@]}" --image="$IMAGES/gateway:$TAG" \
         --service-account="$APP_SA" --ingress=all --allow-unauthenticated "${VPC[@]}" \
         --cpu=1 --memory=256Mi --min-instances=0 --max-instances=2 --timeout=60 \
+        --set-secrets=GATEWAY_PROXY_TOKEN=gateway-proxy-token:latest \
         --set-env-vars="CACHE_API_UPSTREAM=$(url cache-api):443,GATEWAY_UPSTREAM_TIMEOUT_S=43"
 }
 
@@ -70,6 +85,7 @@ frontend() {
     "$GCLOUD" run deploy frontend "${COMMON[@]}" --image="$IMAGES/frontend:$TAG" \
         --service-account="$APP_SA" --ingress=all --allow-unauthenticated \
         --cpu=1 --memory=256Mi --min-instances=0 --max-instances=2 --timeout=60 \
+        --set-secrets=GATEWAY_PROXY_TOKEN=gateway-proxy-token:latest \
         --set-env-vars="GATEWAY_UPSTREAM=$(url gateway),ENVIRONMENT=DEV"
 }
 
@@ -287,6 +303,7 @@ observability() {
 }
 
 case "${1:-}" in
+    app-setup) app_setup ;;
     registry) registry ;;
     cache-api) cache_api ;;
     gateway) gateway ;;
@@ -299,6 +316,6 @@ case "${1:-}" in
     grafana) grafana ;;
     pushgateway) pushgateway ;;
     all) registry; cache_api; gateway; frontend; data_worker; model_register ;;
-    *) echo "usage: $0 <registry|cache-api|gateway|frontend|data-worker|model-register|all|observability-setup|observability|observability-vm|grafana|pushgateway>" >&2
+    *) echo "usage: $0 <app-setup|registry|cache-api|gateway|frontend|data-worker|model-register|all|observability-setup|observability|observability-vm|grafana|pushgateway>" >&2
        exit 2 ;;
 esac

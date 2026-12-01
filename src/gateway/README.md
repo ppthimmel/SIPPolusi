@@ -56,15 +56,26 @@ X-Request-ID: 8559dff2cf948f8b901bdbcb4e981d21
 {"error":{"code":"rate_limited","message":"Terlalu banyak permintaan. Coba lagi dalam 3 detik.","request_id":"8559dff2cf948f8b901bdbcb4e981d21"}}
 ```
 
-**Client address.** Railway's edge sets `X-Real-IP` to the caller's address on
-every request and replaces any copy the caller sent; the Frontend passes it on
-unchanged when it calls the gateway over the private network. The edge's own
-addresses are not a documented range, so the gateway takes `X-Real-IP` from any
-peer (`set_real_ip_from 0.0.0.0/0`). That is safe only because, on Railway,
-nothing reaches the gateway except through the edge or the private network.
-Locally anyone can set the header (the tests use this). Without the header the
-TCP peer's address is used. **Do not put a CDN in front of the gateway without
-revisiting this**: every user would share the CDN's address and one bucket.
+**Client address.** The TCP peer is never the caller: on Cloud Run it is
+Google's proxy. The gateway takes the client address from:
+
+1. `X-Sippolusi-Client-IP`, only when `X-Sippolusi-Proxy-Token` equals
+   `GATEWAY_PROXY_TOKEN`. The Frontend sends both (it proxies the browser's API
+   calls, so the last `X-Forwarded-For` entry would be the Frontend itself). On
+   GCP the token is the Secret Manager secret `gateway-proxy-token`, given to
+   both services; unset, the gateway generates a random one at start, so the
+   header is never trusted by accident.
+2. Otherwise the last `X-Forwarded-For` entry, through NGINX's `real_ip`
+   (`real_ip_recursive off`). Cloud Run's front end, and Railway's edge, append
+   the address of the peer that connected to them, so a caller can add entries
+   to the left but cannot change the last one.
+3. Without a valid `X-Forwarded-For`, the TCP peer.
+
+`X-Real-IP` is no longer read. Until 1 December 2026 it was trusted from any
+peer, which on Cloud Run let any caller pick a fresh bucket by sending it, and
+left every browser without it sharing Google's proxy address (issue #111).
+**Do not put a CDN or load balancer in front of the gateway without revisiting
+this**: the last `X-Forwarded-For` entry would be the CDN.
 
 **What one bucket covers.**
 
@@ -78,11 +89,10 @@ revisiting this**: every user would share the CDN's address and one bucket.
   as Table 3.15 specifies per address. For a demo with many people on one
   network, expect 429s after the burst; the Frontend shows the wait from
   `Retry-After`.
-- **Locally, all browser traffic shares one bucket.** In compose nothing sets
-  `X-Real-IP`, so the gateway sees the frontend container's address for every
-  browser request (and the host's bridge address for `curl` from the host).
-  Set `X-Real-IP` yourself to test per-client limits (`curl -H 'X-Real-IP:
-  198.51.100.7' ...`), as `tests/run.sh` does. On Railway the edge sets it.
+- **Locally, a caller can choose its address.** In compose nothing appends to
+  `X-Forwarded-For`, so the last entry a caller sends is used: set it to test
+  per-client limits (`curl -H 'X-Forwarded-For: 198.51.100.7' ...`), as
+  `tests/run.sh` does. Without it, the host's bridge address is used.
 
 Wrong methods are refused (`405`) before the rate limit, so they use up no
 bucket and never reach the Cache API.

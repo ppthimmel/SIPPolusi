@@ -6,14 +6,10 @@
 #                          POST /v1/geocode/search and /reverse)
 #   NGINX_LOCAL_RESOLVERS  DNS servers from /etc/resolv.conf (image entrypoint)
 
-# Client address. Railway's edge sets X-Real-IP to the caller's address on every
-# request and replaces any copy the caller sent; the frontend passes it on
-# unchanged when it calls the gateway over the private network. The edge's own
-# addresses are not a documented range, so the header is taken from any peer:
-# on Railway nothing reaches the gateway except through the edge or the private
-# network. Locally (compose) a caller can set it, which the tests use. Without
-# the header $remote_addr stays the TCP peer. Do not put a CDN in front of the
-# gateway without revisiting this: every user would share the CDN's address.
+# Room for a key of up to 128 characters (GATEWAY_PROXY_TOKEN, below) in every map's hash. It must come before the
+# first map, which would otherwise fix the default size.
+map_hash_bucket_size 256;
+
 # A 504 whose upstream connection was never opened (connect timeout) means the
 # service cannot be reached, e.g. it stopped and its old address is still in
 # the resolver cache: answer 502 upstream_unavailable, not a timeout (TI-SE-10,
@@ -24,17 +20,41 @@ map $upstream_connect_time $upstream_not_connected {
     default 0;
 }
 
+# Client address (rate limiting, PNF-05). The TCP peer is never the caller: on Cloud Run it is Google's proxy, so
+# every caller would share one bucket. The address comes from two places instead:
+# - X-Sippolusi-Client-IP, only when X-Sippolusi-Proxy-Token equals GATEWAY_PROXY_TOKEN. Our frontend sends both:
+#   it proxies the browser's API calls, so the last X-Forwarded-For entry here would be the frontend itself.
+# - Otherwise the last X-Forwarded-For entry. Cloud Run's front end (and Railway's edge) appends the address of the
+#   peer that connected to it, so a caller can add entries to the left but cannot change the last one.
+# - Without a valid X-Forwarded-For (a direct local call), the TCP peer.
+# X-Real-IP is no longer read: no proxy in front of the gateway on Cloud Run sets or strips it, so any caller could
+# pick a fresh bucket with it (found 1 December 2026, issue #111). Locally (compose) a caller can still send its own
+# X-Forwarded-For, which the tests use. Do not put a CDN or load balancer in front of the gateway without revisiting
+# this: the last entry would then be the CDN.
+#
+# real_ip with real_ip_recursive off replaces $remote_addr with the last X-Forwarded-For entry when it is a valid
+# address, in NGINX's canonical text; otherwise $remote_addr stays the TCP peer.
 set_real_ip_from 0.0.0.0/0;
 set_real_ip_from ::/0;
-real_ip_header X-Real-IP;
+real_ip_header X-Forwarded-For;
+map $http_x_sippolusi_proxy_token $from_frontend {
+    default                  0;
+    "${GATEWAY_PROXY_TOKEN}" 1;
+}
+map "$from_frontend:$http_x_sippolusi_client_ip" $client_addr {
+    "~^1:(?<ip>[0-9A-Fa-f:.]+)$" $ip;
+    default                      $remote_addr;
+}
 
 # Rate-limit key: an IPv4 address as is, an IPv6 address by its /64 network,
 # since one user usually holds a whole /64 and could otherwise rotate addresses
-# for a fresh bucket. $remote_addr is NGINX's canonical text (lowercase, no
-# leading zeros, the longest run of two or more zero groups written "::"), so
-# each rule below covers one place "::" can sit relative to the first four
-# groups and spells the /64 out as four groups.
-map $remote_addr $rate_limit_key {
+# for a fresh bucket. $client_addr is NGINX's canonical text (lowercase, no
+# leading zeros, the longest run of two or more zero groups written "::") when
+# it comes from X-Forwarded-For (real_ip above), and the frontend's copy of the
+# value Cloud Run's front end appended otherwise. Each rule covers one place
+# "::" can sit relative to the first four groups and spells the /64 out as four
+# groups.
+map $client_addr $rate_limit_key {
     # Four groups before any "::": they are the /64.
     "~*^(?<n>[0-9a-f]+:[0-9a-f]+:[0-9a-f]+:[0-9a-f]+):"           $n::/64;
     # "::" after three or two groups: the rest of the /64 is zero.
@@ -48,7 +68,7 @@ map $remote_addr $rate_limit_key {
     "~*^::(?<c>[0-9a-f]+):(?<d>[0-9a-f]+)(:[0-9a-f]+){4}$"        0:0:$c:$d::/64;
     "~*^::(?<d>[0-9a-f]+)(:[0-9a-f]+){4}$"                        0:0:0:$d::/64;
     "~*^::"                                                       0:0:0:0::/64;
-    default                                                       $remote_addr;
+    default                                                       $client_addr;
 }
 
 # Rate limiting per client address (Tabel 3.5 enforce_rate_limit, Tabel 3.15,

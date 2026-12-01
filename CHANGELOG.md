@@ -16,6 +16,20 @@ juga dicatat di sini, lalu snapshot diperbarui:
 
 Format: `- YYYY-MM-DD — <PR atau perintah>: <apa yang berubah dan alasannya>. Snapshot: diperbarui/tidak perlu.`
 
+- 2026-12-01 — PR (#111, perbaikan gateway): alamat klien untuk *rate limiting* (PNF-05) di gateway dan frontend.
+  - Masalah: gateway mempercayai `X-Real-IP` dari siapa pun (`set_real_ip_from 0.0.0.0/0`). Di Cloud Run tidak ada
+    yang mengisi atau menghapus header itu. Akibatnya klien mana pun dapat mengambil *bucket* baru dengan mengirimnya:
+    15 permintaan rute serentak dengan `X-Real-IP` berbeda semuanya 200, padahal tanpa header 6 lolos dan 9 ditolak
+    429. Browser tanpa header pun memakai alamat proxy Google sebagai kuncinya, sehingga semua pengguna berbagi satu
+    *bucket* per instance gateway.
+  - Sekarang alamat klien adalah entri terakhir `X-Forwarded-For` (lewat `real_ip`; ditambahkan front end Cloud Run,
+    tidak dapat diubah klien), atau `X-Sippolusi-Client-IP` bila `X-Sippolusi-Proxy-Token` sama dengan
+    `GATEWAY_PROXY_TOKEN`. Frontend mengirim keduanya untuk browser. `X-Real-IP` tidak dibaca lagi.
+  - Secret baru `gateway-proxy-token` untuk `gateway` dan `frontend`, dibuat oleh `deploy.sh app-setup` (sekali, admin,
+    sebelum *deploy*).
+  - Snapshot: perbarui setelah *deploy* (secret baru pada kedua layanan, tag dan digest image).
+- 2026-12-01, 11.06–11.21 UTC — *deploy* CI dari merge PR #130 (`3c2d708`): semua image aplikasi dibangun ulang, frontend
+  dengan `npm ci`. Menggantikan *deploy* `349f163` yang gagal. Snapshot: diperbarui bersama perbaikan gateway di atas.
 - 2026-12-01, 10.26–10.31 UTC — `gcloud sql instances patch sippolusi-db --tier=db-g1-small` (langsung di GCP, atas
   keputusan pemilik): Cloud SQL dari `db-f1-micro` (CPU bersama, 0,6 GB) ke `db-g1-small` (CPU bersama, 1,7 GB).
   - Alasan: memori basis data terus 100 %. Pada 10.03–10.05 UTC heatmap yang di-*zoom out* melewati

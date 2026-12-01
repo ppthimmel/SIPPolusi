@@ -1,3 +1,11 @@
+# Browser address: the last X-Forwarded-For entry, which Cloud Run's front end appends for the peer that connected to
+# it (a browser can add entries to the left but not change the last one); without the header, the TCP peer. real_ip
+# with real_ip_recursive off takes that entry when it is a valid address, in NGINX's canonical text. X-Real-IP is not
+# read: nothing in front of this service on Cloud Run sets or strips it (issue #111).
+set_real_ip_from 0.0.0.0/0;
+set_real_ip_from ::/0;
+real_ip_header X-Forwarded-For;
+
 server {
     listen ${PORT};
     server_name localhost;
@@ -18,6 +26,13 @@ server {
         proxy_ssl_server_name on;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Host $host;
+        # The gateway rate-limits per browser (PNF-05). Its last X-Forwarded-For entry would be this service, so pass
+        # the browser address with the shared GATEWAY_PROXY_TOKEN, which the gateway checks before trusting it. These
+        # replace any copy the browser sent; with an empty token the token header is not sent and the gateway keys on
+        # its own X-Forwarded-For instead. X-Real-IP is cleared so a browser's copy never reaches the gateway.
+        proxy_set_header X-Sippolusi-Client-IP $remote_addr;
+        proxy_set_header X-Sippolusi-Proxy-Token "${GATEWAY_PROXY_TOKEN}";
+        proxy_set_header X-Real-IP "";
     }
 
     location / {

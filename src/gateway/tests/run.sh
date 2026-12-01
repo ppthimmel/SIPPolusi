@@ -10,7 +10,9 @@
 #    with its own method; every other path is answered 404, every other method
 #    405, by the gateway.
 # 4. Rate limiting per client address (IPv6 per /64) answers 429 rate_limited
-#    with Retry-After; geocoding also has a limit shared by all clients.
+#    with Retry-After; geocoding also has a limit shared by all clients. The
+#    address is the last X-Forwarded-For entry, or X-Sippolusi-Client-IP with
+#    the right X-Sippolusi-Proxy-Token; X-Real-IP is ignored.
 # 5. An upstream that is down or whose connection never opens gives 502, one
 #    that accepts but does not answer gives 504 after the 10 s read timeout,
 #    both in the uniform error schema.
@@ -134,12 +136,35 @@ if out=$(GATEWAY_UPSTREAM_TIMEOUT_S=45 /docker-entrypoint.sh nginx -t 2>&1) &&
 else
     fail "GATEWAY_UPSTREAM_TIMEOUT_S=45: $out $(grep -E 'proxy_(read|send)_timeout' "$RENDERED")"
 fi
-# Back to the default for the routing and timeout sections.
+# GATEWAY_PROXY_TOKEN: unset gives a random token in the config (never an empty one, which would trust every request
+# without the header); an invalid value stops the start without printing it.
+if out=$(env -u GATEWAY_PROXY_TOKEN /docker-entrypoint.sh nginx -t 2>&1) &&
+    grep -Eq '^ *"[0-9a-f]{64}" 1;' "$RENDERED" && ! grep -q '^ *"" 1;' "$RENDERED"; then
+    pass "GATEWAY_PROXY_TOKEN unset renders a random 64-hex token, nginx -t ok"
+else
+    fail "GATEWAY_PROXY_TOKEN unset: $out $(grep -n '" 1;' "$RENDERED")"
+fi
+for bad in "short1234" "has space but long enough for the limit 1234567" 's3cret-with-dash-and-length-of-thirty-two'; do
+    if out=$(GATEWAY_PROXY_TOKEN="$bad" /docker-entrypoint.sh nginx -t 2>&1); then
+        fail "GATEWAY_PROXY_TOKEN invalid value accepted"
+    else
+        case "$out" in
+            *"$bad"*) fail "GATEWAY_PROXY_TOKEN invalid value printed" ;;
+            *"GATEWAY_PROXY_TOKEN must be"*) pass "GATEWAY_PROXY_TOKEN invalid value rejected without printing it" ;;
+            *) fail "GATEWAY_PROXY_TOKEN invalid value: unexpected output: $out" ;;
+        esac
+    fi
+done
+
+# Back to the default for the routing and timeout sections, with a known token for section 4.
+TEST_TOKEN=TestProxyToken0123456789abcdefABCDEF
+export GATEWAY_PROXY_TOKEN="$TEST_TOKEN"
 /docker-entrypoint.sh nginx -t > /dev/null 2>&1 || fail "re-render with the default timeout"
 
 # Every request below comes from 127.0.0.1, so each one claims its own client
-# address in X-Real-IP (trusted, see the template) to stay clear of the rate
-# limits; section 4 reuses one address on purpose. A file holds the counter
+# address as the last X-Forwarded-For entry (see "Client address" in the
+# template) to stay clear of the rate limits; section 4 reuses one address on
+# purpose. A file holds the counter
 # because most calls run in a $(...) subshell.
 echo 0 > /tmp/client_n
 client_ip() {
@@ -164,7 +189,7 @@ expect_route() {
     method=$1 path=$2 want_status=$3 want_body=$4
     shift 4
     status=$(curl -s -X "$method" -o /tmp/body -D /tmp/headers -w '%{http_code}' \
-        -H "X-Real-IP: $(client_ip)" "$@" "http://127.0.0.1:$PORT$path")
+        -H "X-Forwarded-For: $(client_ip)" "$@" "http://127.0.0.1:$PORT$path")
     body=$(cat /tmp/body)
     request_id=$(grep -i '^x-request-id:' /tmp/headers | tr -d '\r' | cut -d' ' -f2)
     id_headers=$(grep -ci '^x-request-id:' /tmp/headers)
@@ -214,7 +239,7 @@ expect_route POST /v1/routes%2Fsolve 404 "$NOT_FOUND"
 expect_route GET  /v1/routes/../osm/version 404 "$NOT_FOUND" --path-as-is
 
 # The upstream receives when the gateway got the request (epoch seconds with ms).
-received_at=$(curl -s -X POST -o /dev/null -D - -H "X-Real-IP: $(client_ip)" "http://127.0.0.1:$PORT/v1/routes" | grep -i '^x-seen-received-at:' | tr -d '\r' | cut -d' ' -f2)
+received_at=$(curl -s -X POST -o /dev/null -D - -H "X-Forwarded-For: $(client_ip)" "http://127.0.0.1:$PORT/v1/routes" | grep -i '^x-seen-received-at:' | tr -d '\r' | cut -d' ' -f2)
 case "$received_at" in
     [0-9]*.[0-9][0-9][0-9]) pass "X-Request-Received-At forwarded ($received_at)" ;;
     *) fail "X-Request-Received-At not forwarded: '$received_at'" ;;
@@ -226,7 +251,7 @@ expect_json_error() {
     method=$1 path=$2 want_status=$3 want_code=$4
     shift 4
     status=$(curl -s -X "$method" -o /tmp/body -D /tmp/headers -w '%{http_code}' \
-        -H "X-Real-IP: ${CLIENT:-$(client_ip)}" "$@" "http://127.0.0.1:$PORT$path")
+        -H "X-Forwarded-For: ${CLIENT:-$(client_ip)}" "$@" "http://127.0.0.1:$PORT$path")
     body=$(cat /tmp/body)
     request_id=$(grep -i '^x-request-id:' /tmp/headers | tr -d '\r' | cut -d' ' -f2)
     id_headers=$(grep -ci '^x-request-id:' /tmp/headers)
@@ -246,7 +271,7 @@ expect_json_error() {
 head -c 20000 /dev/zero | tr '\0' 'x' > /tmp/big_body
 head -c 16000 /dev/zero | tr '\0' 'x' > /tmp/ok_body
 expect_json_error POST /v1/routes 413 payload_too_large --data-binary @/tmp/big_body -H 'Content-Type: application/json'
-status=$(curl -s -o /dev/null -w '%{http_code}' -H "X-Real-IP: $(client_ip)" --data-binary @/tmp/ok_body "http://127.0.0.1:$PORT/v1/routes")
+status=$(curl -s -o /dev/null -w '%{http_code}' -H "X-Forwarded-For: $(client_ip)" --data-binary @/tmp/ok_body "http://127.0.0.1:$PORT/v1/routes")
 [ "$status" = 200 ] && pass "POST /v1/routes with 16 000 bytes reaches the Cache API" || fail "16 000-byte body: HTTP $status"
 if grep -q "buffered to a temporary file" "$ERROR_LOG"; then
     fail "an accepted /v1/routes body was spilled to disk and logged: $(grep 'temporary file' "$ERROR_LOG")"
@@ -278,7 +303,7 @@ head -c 3000 /dev/zero | tr '\0' 'x' > /tmp/big_query
 head -c 1900 /dev/zero | tr '\0' 'x' > /tmp/ok_query
 expect_json_error POST /v1/geocode/search 413 payload_too_large --data-binary @/tmp/big_query -H 'Content-Type: application/json'
 expect_json_error POST /v1/geocode/reverse 413 payload_too_large --data-binary @/tmp/big_query -H 'Content-Type: application/json'
-status=$(curl -s -o /dev/null -w '%{http_code}' -H "X-Real-IP: $(client_ip)" --data-binary @/tmp/ok_query "http://127.0.0.1:$PORT/v1/geocode/search")
+status=$(curl -s -o /dev/null -w '%{http_code}' -H "X-Forwarded-For: $(client_ip)" --data-binary @/tmp/ok_query "http://127.0.0.1:$PORT/v1/geocode/search")
 [ "$status" = 200 ] && pass "POST /v1/geocode/search with 1 900 bytes reaches the Cache API" || fail "1 900-byte query: HTTP $status"
 if grep -q "buffered to a temporary file" "$ERROR_LOG"; then
     fail "an accepted geocode body was spilled to disk and logged: $(grep 'temporary file' "$ERROR_LOG")"
@@ -290,10 +315,10 @@ expect_route OPTIONS /v1/exposure-surface 200 'cache_api /v1/exposure-surface '
 # A wrong method is refused before the rate limit, so it uses up no bucket.
 i=0
 while [ "$i" -lt 10 ]; do
-    curl -s -o /dev/null -H "X-Real-IP: 198.51.100.30" "http://127.0.0.1:$PORT/v1/routes"
+    curl -s -o /dev/null -H "X-Forwarded-For: 198.51.100.30" "http://127.0.0.1:$PORT/v1/routes"
     i=$((i + 1))
 done
-status=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "X-Real-IP: 198.51.100.30" "http://127.0.0.1:$PORT/v1/routes")
+status=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "X-Forwarded-For: 198.51.100.30" "http://127.0.0.1:$PORT/v1/routes")
 [ "$status" = 200 ] && pass "10 refused GET /v1/routes use up none of the POST bucket" || fail "POST after 10 GETs: HTTP $status"
 
 echo "== 4. rate limiting (per client address)"
@@ -301,7 +326,7 @@ echo "== 4. rate limiting (per client address)"
 status_of() {
     path=$1 ip=$2
     shift 2
-    curl -s -o /dev/null -w '%{http_code}' -H "X-Real-IP: $ip" "$@" "http://127.0.0.1:$PORT$path"
+    curl -s -o /dev/null -w '%{http_code}' -H "X-Forwarded-For: $ip" "$@" "http://127.0.0.1:$PORT$path"
 }
 
 # expect_burst PATH CLIENT_IP ALLOWED [curl args...]: ALLOWED quick requests
@@ -416,6 +441,50 @@ expect_shared_bucket "/64 2001:0:0:5" 2001::5:1:2:3:4 2001:0:0:5::1
 expect_own_bucket 2001::6:1:2:3:4
 # IPv4-mapped IPv6 shares the plain IPv4 address's bucket.
 expect_shared_bucket "IPv4-mapped" 198.51.100.20 ::ffff:198.51.100.20
+
+# Client address: the last X-Forwarded-For entry, or X-Sippolusi-Client-IP with the right token.
+# drain PATH: use up 203.0.113.N's route bucket (6 quick requests), extra curl args after the address.
+drain_routes() {
+    i=0
+    while [ "$i" -lt 6 ]; do curl -s -o /dev/null -X POST "$@" "http://127.0.0.1:$PORT/v1/routes"; i=$((i + 1)); done
+}
+route_status() { curl -s -o /dev/null -w '%{http_code}' -X POST "$@" "http://127.0.0.1:$PORT/v1/routes"; }
+
+drain_routes -H "X-Forwarded-For: 192.0.2.1, 203.0.113.70"
+[ "$(route_status -H "X-Forwarded-For: 192.0.2.99, 198.51.100.99, 203.0.113.70")" = 429 ] \
+    && pass "forged X-Forwarded-For entries before the last one do not give a fresh bucket" \
+    || fail "forged X-Forwarded-For entries gave a fresh bucket"
+[ "$(route_status -H "X-Forwarded-For: 203.0.113.70, 192.0.2.98")" = 200 ] \
+    && pass "the last X-Forwarded-For entry is the client address" || fail "last X-Forwarded-For entry not used"
+
+drain_routes -H "X-Forwarded-For: 203.0.113.71"
+[ "$(route_status -H "X-Forwarded-For: 203.0.113.71" -H "X-Real-IP: 198.51.100.200")" = 429 ] \
+    && pass "X-Real-IP is ignored (no fresh bucket)" || fail "X-Real-IP still changes the client address"
+
+drain_routes -H "X-Forwarded-For: 203.0.113.72" -H "X-Sippolusi-Proxy-Token: $TEST_TOKEN" \
+    -H "X-Sippolusi-Client-IP: 192.0.2.10"
+[ "$(route_status -H "X-Forwarded-For: 203.0.113.72" -H "X-Sippolusi-Proxy-Token: $TEST_TOKEN" \
+    -H "X-Sippolusi-Client-IP: 192.0.2.10")" = 429 ] \
+    && pass "with the right token, X-Sippolusi-Client-IP is the client address" || fail "trusted client address not limited"
+[ "$(route_status -H "X-Forwarded-For: 203.0.113.72" -H "X-Sippolusi-Proxy-Token: $TEST_TOKEN" \
+    -H "X-Sippolusi-Client-IP: 192.0.2.11")" = 200 ] \
+    && pass "with the right token, another browser behind the same frontend has its own bucket" \
+    || fail "browsers behind the frontend share a bucket"
+
+i=0
+while [ "$i" -lt 6 ]; do
+    route_status -H "X-Forwarded-For: 203.0.113.73" -H "X-Sippolusi-Proxy-Token: WrongToken0123456789abcdefABCDEF00" \
+        -H "X-Sippolusi-Client-IP: 192.0.2.$((20 + i))" > /dev/null
+    i=$((i + 1))
+done
+[ "$(route_status -H "X-Forwarded-For: 203.0.113.73" -H "X-Sippolusi-Proxy-Token: WrongToken0123456789abcdefABCDEF00" \
+    -H "X-Sippolusi-Client-IP: 192.0.2.99")" = 429 ] \
+    && pass "with a wrong token, X-Sippolusi-Client-IP is ignored" || fail "X-Sippolusi-Client-IP trusted without the token"
+[ "$(route_status -H "X-Forwarded-For: 203.0.113.74" -H "X-Sippolusi-Client-IP: 192.0.2.30")" = 200 ] && \
+    [ "$(route_status -H "X-Forwarded-For: 203.0.113.74" -H "X-Sippolusi-Proxy-Token: $TEST_TOKEN" \
+        -H "X-Sippolusi-Client-IP: not-an-address")" = 200 ] \
+    && pass "a client-address header that is not an address falls back to X-Forwarded-For" \
+    || fail "malformed X-Sippolusi-Client-IP"
 
 # The gateway's health check is never limited.
 got=$(i=0; while [ "$i" -lt 30 ]; do status_of /healthz 198.51.100.10; echo; i=$((i + 1)); done | sort -u | tr '\n' ' ')
