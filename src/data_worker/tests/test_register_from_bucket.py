@@ -55,22 +55,26 @@ def registry(tmp_path_factory):
         command += ["--workers", "1"]
     log = open(root / "server.log", "wb")
     server = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, env=env)
-    uri = f"http://127.0.0.1:{port}"
-    deadline = time.monotonic() + 90
-    while True:
-        try:
-            urllib.request.urlopen(uri + "/health", timeout=2)
-            break
-        except OSError:
-            if server.poll() is not None or time.monotonic() > deadline:
-                _stop(server)
-                log.close()
-                pytest.fail("MLflow server did not start:\n" + (root / "server.log").read_text(errors="ignore")[-3000:])
-            time.sleep(0.5)
+    # Cleanup covers startup too: Ctrl+C or an error while waiting for /health must not leave the server running.
+    stopped = False
     try:
+        uri = f"http://127.0.0.1:{port}"
+        deadline = time.monotonic() + 90
+        while True:
+            try:
+                urllib.request.urlopen(uri + "/health", timeout=2)
+                break
+            except OSError:
+                if server.poll() is not None or time.monotonic() > deadline:
+                    _stop(server)  # before reading the log, so it holds everything the server wrote
+                    stopped = True
+                    pytest.fail("MLflow server did not start:\n"
+                                + (root / "server.log").read_text(errors="ignore")[-3000:])
+                time.sleep(0.5)
         yield SimpleNamespace(uri=uri, bucket=bucket)
     finally:
-        _stop(server)
+        if not stopped:
+            _stop(server)
         log.close()
 
 
