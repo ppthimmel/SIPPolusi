@@ -56,7 +56,7 @@ cache_api() {
         --service-account="$APP_SA" --ingress=internal --allow-unauthenticated "${VPC[@]}" \
         --cpu=2 --memory=4Gi --min-instances=0 --max-instances=2 --timeout=120 --no-cpu-throttling \
         --set-secrets=DATABASE_URL=database-url:latest \
-        --set-env-vars="ROUTE_SOLVER_PROVIDER=morl,MLFLOW_TRACKING_URI=$(url model-registry),ROUTE_SOLVER_BUDGET_MS=40000,ROUTE_SOLVER_FALLBACK_TIMEOUT_MS=20000,ROUTE_SOLVER_GATEWAY_TIMEOUT_MS=43000,OSM_COMMAND_TIMEOUT_S=30,OSM_STATEMENT_TIMEOUT_MS=25000,API_GEOCODING_URL=https://photon.komoot.io,ENVIRONMENT=DEV"
+        --set-env-vars="ROUTE_SOLVER_PROVIDER=weighted,MLFLOW_TRACKING_URI=$(url model-registry),ROUTE_SOLVER_BUDGET_MS=40000,ROUTE_SOLVER_FALLBACK_TIMEOUT_MS=20000,ROUTE_SOLVER_GATEWAY_TIMEOUT_MS=43000,OSM_COMMAND_TIMEOUT_S=30,OSM_STATEMENT_TIMEOUT_MS=25000,API_GEOCODING_URL=https://photon.komoot.io,ENVIRONMENT=DEV"
 }
 
 gateway() {

@@ -74,6 +74,13 @@ const ICONS = {
   slight_right: '<path d="M10 21v-7l6-8M17 11V5h-6"/>',
   uturn: '<path d="M8 21V9a5 5 0 0110 0v4M14 9l4 4 4-4"/>',
   flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  // The cleanest route: a heart outline holding a solid leaf, its stem running into the heart's
+  // tip; the leaf's vein is cut out so it reads at small sizes.
+  clean:
+    '<path d="M12 20.6C6.6 16.9 3.4 13.5 3.4 9.5A4.6 4.6 0 0 1 12 7.1a4.6 4.6 0 0 1 8.6 2.4c0 4-3.2 7.4-8.6 11.1z"/>' +
+    '<path fill="currentColor" stroke="none" d="M10.5 17.6C9.4 12.6 12.6 8.9 17.6 8.3c.5 5.2-2.5 9-7.1 9.3z"/>' +
+    '<path stroke="#fff" stroke-width="0.9" d="M11.3 16.6c1.3-2.9 3.1-5 5.2-6.6"/>' +
+    '<path stroke-width="1.6" d="M10.5 17.6c.2 1.2.7 2.2 1.5 3"/>',
 } as const;
 
 export type IconName = keyof typeof ICONS;

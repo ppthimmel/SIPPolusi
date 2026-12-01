@@ -80,11 +80,11 @@ these environments are identical. To seed the road graph and register models
 locally, follow [local-railway-parity.md](../devops/local-railway-parity.md).
 
 `src/backend/.env` configures the Backend; the Cache API reads its own
-`src/backend/osm/.env`. Solver defaults in `solver/config.py` select
-`ROUTE_SOLVER_PROVIDER=mock`, but `src/backend/osm/.env.example` sets `morl`, as
-on Railway: the Cache API loads the registered `morl-route-policy` from MLflow
-(`MLFLOW_TRACKING_URI`) and falls back to the A* baseline until it is registered.
-Set the provider to `baseline` for fastest-path routing, or `http` with
+`src/backend/osm/.env`. Solver defaults in `solver/config.py` and
+`src/backend/osm/.env.example` select `ROUTE_SOLVER_PROVIDER=weighted`: weighted A*
+on the time-exposure objective, run in the Cache API process. Set `morl` to load the
+registered `morl-route-policy` from MLflow (`MLFLOW_TRACKING_URI`; it falls back to
+the A* baseline until it is registered), `baseline` for fastest-path routing, or `http` with
 `ROUTE_SOLVER_URL` for a compatible IRouteSolve service. `ROUTE_SOLVER_FALLBACK=baseline` is the default;
 use `none` to propagate solver failure. A running mock is not trained-model evidence.
 

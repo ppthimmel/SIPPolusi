@@ -15,7 +15,8 @@ bisa mengganti hal di putaran sebelumnya, dan itu ditandai *diganti, lihat …* 
 | 14 | Tanggapan atas review PR #119 | `32ab844` |
 | 15 | Satuan di legenda, penjelasan angka paparan (ⓘ), keyakinan di baris sendiri, lapisan pemuatan heatmap | `51ca9f7` |
 | 16 | Tanggapan atas review kedua PR #119; lokasi saya di atas lembar bawah | `0c6ef24`, `fefd8b2` |
-| 17 | Tanggapan atas review ketiga PR #119: pop-up persetujuan privasi, disclaimer ⓘ di hasil rute, gelembung ⓘ tertutup | commit ini |
+| 17 | Tanggapan atas review ketiga PR #119: pop-up persetujuan privasi, disclaimer ⓘ di hasil rute, gelembung ⓘ tertutup | `0b55257` dan sesudahnya |
+| 18 | Putaran keempat (branch `frontend-enhancement-2`): tiga pilihan rute menggantikan slider prioritas, weighted A* sebagai model rute bawaan, mask mengikuti batas Jakarta | commit ini |
 | — | Yang dihapus dan menyentuh kebutuhan desain; alat bantu pengembangan; cara menjalankan; verifikasi | |
 
 Dokumen ini mencatat setiap perubahan beserta alasannya. Kontrak API tidak berubah (`POST /v1/routes`,
@@ -411,6 +412,54 @@ letak disclaimer dinyatakan sudah dapat diterima. Satu temuan diperbaiki:
 |---|---|
 | **P2.** Bila izin lokasi browser sudah diberikan sebelumnya tetapi pemberitahuan privasi belum disetujui (instalasi lama yang diperbarui, atau penyimpanan persetujuan dihapus), pemantauan GPS tetap dimulai saat halaman dibuka tanpa pemberitahuan | `resumeShowingLocation` kini juga mensyaratkan `hasConsent()`; tanpa persetujuan, pemantauan menunggu fitur lokasi, yang meminta persetujuan lebih dulu. Lokasi palsu pengembangan (`?lokasi=`) tetap langsung jalan karena bukan GPS sungguhan |
 
+## 18. Tiga pilihan rute, weighted A*, dan batas Jakarta
+
+Branch `frontend-enhancement-2` (dari `dev`). Bagian ini **mengganti** slider prioritas (2, 10.1, 12) dan mask persegi
+dari bagian 16.
+
+| Perubahan | Alasan |
+|---|---|
+| Slider **Prioritas perjalanan** dihapus. Setiap pencarian menghasilkan hingga tiga rute, berurutan: **Paling bersih** (α = 0), **Seimbang** (α = 0,5), **Paling cepat** (α = 1), dengan β = 1 − α. Rute pertama terpilih; setiap baris punya tombol **Mulai navigasi** sendiri | Pengguna tidak perlu menebak bobot sebelum mencari; ia membandingkan hasilnya langsung dan memilih |
+| Dua permintaan `POST /v1/routes` dikirim bersamaan (α = 0 dan α = 0,5). Rute α = 1 diambil dari rute pembanding (`comparison`) yang selalu ada di respons | Pada α = 1 fungsi tujuan weighted A* hanya waktu tempuh, jadi optimumnya adalah rute tercepat yang sudah dihitung Backend (PF-09). Satu pencarian = dua permintaan, di bawah *burst* 5 per alamat IP di gateway (Tabel 3.15). Kontrak API tidak berubah |
+| Rute yang sama (garis identik) hanya tampil sekali. Bila rute seimbang sama dengan rute lain, namanya tidak disebut ("Paling bersih", "Paling cepat"); bila rute paling bersih sama dengan rute paling cepat: "Paling bersih · Paling cepat" | Tidak ada baris kembar di daftar maupun garis bertumpuk di peta; "Seimbang" hanya berarti bila ia rute tersendiri |
+| Bila satu permintaan gagal, atau Backend jatuh ke rute tercepat (`route_source: baseline` / `preference_applied: false`), pilihan itu dihilangkan dan catatan "Sebagian pilihan rute tidak tersedia" muncul. Bila keduanya gagal, galat ditampilkan seperti sebelumnya | Daftar tidak menampilkan rute tercepat dengan label "Paling bersih" |
+| Kotak selisih besar ("−11,0% paparan …") diganti satu baris per rute: "Paparan 242,1 indeks·menit ▼ 0,3% ⓘ" (▼ hijau: paparan lebih rendah dari rute paling cepat; ▲ abu-abu: lebih tinggi; "± 0%": setara). Artinya dalam kata-kata ada untuk pembaca layar dan sebagai *tooltip*. Selisih waktu tidak ditulis (kedua waktu sudah tampil di kanan). Di panel yang terlalu sempit baris itu patah sekali, sebelum ▼/▲, dan ⓘ ikut ke baris kedua | Dengan tiga rute, selisih tiap rute terhadap rute paling cepat lebih jelas di barisnya sendiri |
+| Nama pilihan ("Paling bersih", "Seimbang", "Paling cepat") pindah ke atas "via …"; ukurannya tetap (nama kecil abu-abu, "via …" besar). Tinggi baris via disiapkan sejak awal, jadi baris tidak bergeser saat nama jalan tiba. Efek *hover* abu-abu pada baris rute dihapus | Pilihan rute terbaca lebih dulu, nama jalan tetap menonjol |
+| Rute paling bersih diberi tanda hati berisi daun (ikon `clean` di [`dom.ts`](../../src/frontend/src/dom.ts)) di kanan "Paling bersih", berwarna hijau palet (`--green`) | Pilihan paling sehat mudah dikenali sekilas |
+| Catatan "Estimasi terakhir pukul 15.00 WIB. Kondisi sekarang bisa berbeda." dihapus dari hasil rute. Waktu data tetap ada di **Sumber data dan versi**, dan legenda tetap menandai data lama | Mengurangi teks di atas daftar rute |
+| Heatmap dimatikan saat rute ditemukan (dulu dinyalakan otomatis); tombol heatmap tetap bisa menyalakannya lagi | Garis rute lebih mudah dibaca di peta polos |
+| Peta: rute terpilih hijau penuh, pilihan lain abu-abu putus-putus; memilih baris memindahkan garis hijau | Bentuk garis, bukan warna saja, membedakan rute (PNF-08) |
+| Rute ulang saat navigasi meminta α pilihan yang sedang dinavigasi (Paling cepat: rute pembanding respons) | Navigasi tetap mengikuti pilihan pengguna |
+| Model rute bawaan Backend kini `ROUTE_SOLVER_PROVIDER=weighted` (weighted A*, dalam proses Cache API): `solver/config.py`, `osm/.env.example`, `scripts/gcp/deploy.sh`. `morl` tetap tersedia lewat variabel yang sama | Deterministik dan tidak bergantung pada registry model |
+| Mask abu-abu kembali mengikuti **batas administratif Jakarta** (`jakarta-boundary.json`), bukan persegi wilayah layanan. Label, ikon tempat, jembatan, dan garis jalan heatmap dibatasi di dalam poligon. Titik asal/tujuan (isian, klik peta, saran tempat, lokasi saya) kini juga diperiksa terhadap poligon ([`study-area.ts`](../../src/frontend/src/study-area.ts)) | Peta menunjukkan Jakarta yang sebenarnya. Pemeriksaan titik dengan poligon menjawab separuh temuan P2 pada 16: titik di antara batas dan persegi (mis. −6,30; 106,70, Tangerang Selatan) kini ditolak dengan pesan "di luar wilayah studi (Jakarta)" |
+
+**Batasan.** Backend masih memakai persegi wilayah studi untuk graf jalan, jadi rute di antara dua titik di dalam Jakarta
+masih bisa melintas sebentar di luar batas, tempat heatmap tertutup mask.
+
+**Berkas.** [`route-options.ts`](../../src/frontend/src/route-options.ts) (baru, dengan tes),
+[`study-area.ts`](../../src/frontend/src/study-area.ts) (baru), [`results-view.ts`](../../src/frontend/src/results-view.ts),
+[`map-view.ts`](../../src/frontend/src/map-view.ts), [`main.ts`](../../src/frontend/src/main.ts),
+[`compare.ts`](../../src/frontend/src/compare.ts) (`compareToFastest`), [`validation.ts`](../../src/frontend/src/validation.ts),
+[`place-combobox.ts`](../../src/frontend/src/place-combobox.ts), [`dom.ts`](../../src/frontend/src/dom.ts) (ikon `clean`),
+[`index.html`](../../src/frontend/index.html), [`style.css`](../../src/frontend/src/style.css); Backend:
+[`solver/config.py`](../../src/backend/solver/config.py) dan dokumen konfigurasinya; server tiruan
+(`mock/server.mjs`) kini membelokkan rute rendah paparan sesuai β agar α = 0 dan α = 0,5 berbeda.
+
+**Menjalankan secara lokal.** Dua pencarian weighted A* yang berjalan bersamaan (ditambah heatmap) bisa memakan lebih
+dari 10 detik di mesin lokal. Pastikan `GATEWAY_UPSTREAM_TIMEOUT_S=43` di `src/gateway/.env` (sama dengan
+`.env.example` dan Railway); dengan bawaan image (10 s) gateway menjawab 504. Untuk `npm run dev`, batas waktu rute
+Frontend dinaikkan lewat `src/frontend/.env.development.local` (`VITE_ROUTE_TIMEOUT_MS=45000`), bukan `.env`, karena
+Vitest juga membaca `.env` dan tesnya memeriksa bawaan 12 s.
+
+**Diperiksa.** `tsc -b` bersih, `npm test` (216 tes, 8 baru di `route-options.test.ts`) dan `vite build` lulus. Di peramban
+dengan server tiruan: dua permintaan per pencarian, urutan tiga baris, pemilihan rute di peta, penggabungan rute kembar
+(skenario `same_route`), catatan pilihan tidak tersedia (skenario `fallback`), mask mengikuti batas, dan titik di
+Tangerang Selatan ditolak. Dengan Backend sungguhan (Docker, `ROUTE_SOLVER_PROVIDER=weighted`, `route_policy:
+weighted-astar-1`): pencarian jalan kaki −6,2615; 106,7810 → −6,2250; 106,8450 menghasilkan tiga rute (134, 133, 128
+menit; ▼ 8,6% untuk dua rute pertama), heatmap padam saat rute tiba, baris paparan satu baris di panel 408 px, dan
+ikon paling bersih tampil. Tes Backend tidak dijalankan di mesin ini (dependensi `asyncpg` tidak terpasang); perubahan
+Backend hanya nilai bawaan konfigurasi.
+
 ## Yang dihapus dan menyentuh kebutuhan desain
 
 Teks berikut dihapus atas permintaan, padahal kode sebelumnya menandainya sebagai pemenuhan kebutuhan pada Bab III.
@@ -418,10 +467,11 @@ Peninjau PR #119 meminta keputusan ini dikonfirmasi. Untuk build evaluasi UX ket
 
 | Teks | Kebutuhan | Keadaan sekarang |
 |---|---|---|
-| Disclaimer di kaki panel ("Nilai paparan adalah estimasi… bukan rekomendasi medis") | PNF-07: disclaimer selalu terlihat | **Dikembalikan (16, 17).** Baris pendek "Estimasi model, bukan saran medis" yang selalu terlihat di bawah kotak selisih paparan pada hasil rute, dengan ⓘ berisi teks lengkap. Rumus perhitungannya tetap di **Tentang indeks** |
+| Disclaimer di kaki panel ("Nilai paparan adalah estimasi… bukan rekomendasi medis") | PNF-07: disclaimer selalu terlihat | **Dikembalikan (16, 17).** Baris pendek "Estimasi model, bukan saran medis" yang selalu terlihat di atas daftar rute pada hasil rute (kotak selisih paparan dihapus di 18), dengan ⓘ berisi teks lengkap. Rumus perhitungannya tetap di **Tentang indeks** |
 | Catatan privasi pencarian tempat ("Nama yang diketik … dikirim ke layanan pencarian lokasi …") | PNF-06: memberi tahu apa yang dikirim ke penyedia geocoding | **Dikembalikan (16, 17).** Dalam pop-up persetujuan sebelum titik pertama dipilih atau dicari; bisa dibaca lagi lewat **Privasi** di kaki panel |
 | Catatan privasi navigasi ("Posisi Anda diproses di perangkat ini …") | PNF-06, RI-09 | **Dikembalikan (16, 17).** Dalam pop-up persetujuan yang sama, jadi disetujui sebelum titik dipilih maupun navigasi dimulai. Perilakunya tidak berubah: posisi hanya keluar perangkat saat rute ulang |
 | Kredit OpenStreetMap selalu terlihat | Lisensi ODbL OSM | **Selesai (14).** Kredit ada di kaki panel; saat panel tidak terlihat, baris kredit kecil tampil di peta |
+| Catatan data lama di hasil rute ("Estimasi terakhir pukul 15.00 WIB. Kondisi sekarang bisa berbeda.") | `data_stale`: memberi tahu bila time window lebih lama dari batas kebaruan | **Dihapus dari hasil rute (18).** Legenda heatmap tetap menulis "Data lebih dari 3 jam lalu." dan jam data tetap ada di **Sumber data dan versi** |
 | Kunci peta "Tanpa estimasi / Keyakinan rendah" | Penjelasan arsiran dan area abu-abu pada heatmap | Dihapus dari legenda (10.3). Arsiran keyakinan rendah juga sudah dihapus dari peta (13); area abu-abu (tanpa estimasi) tetap tanpa penjelasan di layar |
 
 ## Alat bantu pengembangan
