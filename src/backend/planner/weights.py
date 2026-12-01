@@ -125,9 +125,20 @@ def is_idw_source(source: str) -> bool:
     return source == MIXED_IDW or bool(_IDW_SOURCE.fullmatch(source))
 
 
-def estimated_edge_ids(edges: list[PlannedEdge]) -> list[int]:
-    """Edges whose weight is an estimate (not the imputed median): the ones pollutant_sources describes."""
-    return [e.edge_id for e in edges if e.weight_source == ESTIMATE]
+def estimated_metadata_ids(edges: list[PlannedEdge], weights: dict[int, EdgeWeight]) -> tuple[set[int], bool]:
+    """metadata_id of the edges whose weight is an estimate (not the imputed median): the edges
+    pollutant_sources describes, the same ones count_sources counts. The flag is True when some of them are
+    legacy rows without a metadata_id (their per-row metadata is not read without lineage)."""
+    ids: set[int] = set()
+    legacy = False
+    for e in edges:
+        w = weights.get(e.edge_id)
+        if e.weight_source == ESTIMATE and w is not None:
+            if w.metadata_id is None:
+                legacy = True
+            else:
+                ids.add(w.metadata_id)
+    return ids, legacy
 
 
 def pollutant_sources(edge_metadata: list[dict]) -> dict[str, str]:
@@ -135,8 +146,8 @@ def pollutant_sources(edge_metadata: list[dict]) -> dict[str, str]:
     count_sources counts), e.g. pm25 → idw_p1_all
     (ground-sensor interpolation, the configured method) and no2 → idw_xgboost_residual.
 
-    edge_metadata: the distinct model_metadata values of those edges
-    (PollutionRepository.edges_model_metadata). Each pollutant entry names its source and, when the Data Worker
+    edge_metadata: the distinct model_metadata values of those edges (their metadata_id rows,
+    PollutionRepository.model_metadata_by_id). Each pollutant entry names its source and, when the Data Worker
     recorded them, the sources of the grid cells the edge crosses (cell_sources). One method over all of them gives
     its name; several give MIXED (model and IDW) or MIXED_IDW (IDW variants only), never the method of one edge.
     The combined estimation_source of a window with one IDW and one model pollutant is "hybrid", which alone

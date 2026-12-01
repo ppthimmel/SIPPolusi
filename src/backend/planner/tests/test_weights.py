@@ -11,7 +11,8 @@ from osm.models import Mode, ModeProfile
 from osm.tests.conftest import edge, grid_graph
 from osm.models import BBox, RoadGraph, RoadNode
 from planner.models import ESTIMATE, IMPUTED_MEDIAN
-from planner.weights import MIXED, MIXED_IDW, attach_edge_weights, downscaling_fallbacks, estimated_edge_ids, pollutant_sources
+from planner.weights import (MIXED, MIXED_IDW, attach_edge_weights, downscaling_fallbacks, estimated_metadata_ids,
+                             pollutant_sources)
 
 from .conftest import ORIGIN_LAT, ORIGIN_LON, VERSION, pollution_read, weight
 
@@ -121,13 +122,15 @@ def test_pollutant_sources_reports_each_pollutants_method():
     sub = ten_edge_subgraph()
     meta = {"pm25": {"source": "idw_p1_all", "model_version": "idw-p1-k0"},
             "no2": {"source": "idw_xgboost_residual", "model_version": "spatial-downscaling-no2:2"}}
-    edges, _ = attach_edge_weights(sub, pollution_read([weight(i) for i in range(1, 11)]), WALK)
-    assert estimated_edge_ids(edges) == [e.edge_id for e in edges]
+    read = pollution_read([weight(i, metadata_id=7 if i % 2 else None) for i in range(1, 11)])
+    edges, _ = attach_edge_weights(sub, read, WALK)
+    assert estimated_metadata_ids(edges, read.weights_by_edge_id()) == ({7}, True)  # even edges: legacy rows
     assert pollutant_sources([meta]) == {"no2": "idw_xgboost_residual", "pm25": "idw_p1_all"}
     assert downscaling_fallbacks(edges, meta) == ()
     assert pollutant_sources([]) == {} and pollutant_sources([{}]) == {}  # no estimates; legacy rows
-    imputed, _ = attach_edge_weights(sub, pollution_read([weight(99)]), WALK)
-    assert estimated_edge_ids(imputed) == []
+    read = pollution_read([weight(99, metadata_id=3)])
+    imputed, _ = attach_edge_weights(sub, read, WALK)
+    assert estimated_metadata_ids(imputed, read.weights_by_edge_id()) == (set(), False)
 
 
 @pytest.mark.parametrize("values, expected", [

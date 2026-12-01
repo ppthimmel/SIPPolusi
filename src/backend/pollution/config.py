@@ -37,6 +37,10 @@ class PollutionSettings(BaseSettings):
     surface_max_concurrency: int = Field(2, ge=1)
     surface_wait_s: float = Field(1.0, ge=0)
     surface_statement_timeout_ms: int = Field(6000, gt=0)
+    # statement_timeout (SET LOCAL) of the per-route provenance lookup
+    # (PollutionRepository.model_metadata_by_id). It only labels the route's sources,
+    # so it is short, and the route still succeeds without it.
+    provenance_statement_timeout_ms: int = Field(1000, gt=0)
 
 
 @lru_cache
