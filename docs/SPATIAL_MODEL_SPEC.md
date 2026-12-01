@@ -7,6 +7,14 @@ bagian keputusan arsitektur, antarmuka, sumber data, risiko, dan kasus uji terka
 
 ## Estimasi dan sumber atmosfer
 
+> **Revisi 29 November 2026.** PM2.5 produksi adalah **IDW p = 1 seluruh stasiun**, dihitung langsung
+> di Worker (`SPATIAL_PM25_VERSION=idw-p1-k0`, default kode), karena tidak ada model terlatih yang
+> mengalahkannya pada LOSO ds-v0.4.0 (RMSE test 23,01 vs 24,19 untuk IDW p = 2, k = 8;
+> [laporan](experiments/model-comparison-ds-v0.4.0/README.md)). Model ST-GNN terdaftar tetap bisa
+> dipakai dengan `SPATIAL_PM25_VERSION=production`. NO₂ produksi adalah XGBoost + IDW corr
+> (`spatial-downscaling-no2` versi 2). Confidence kini berbasis galat (lihat "Fallback dan confidence").
+> Butir di bawah yang bertentangan dengan catatan ini sudah tidak berlaku.
+
 - Dataset aktif adalah **ds-v0.3.0**; snapshot dan hasil eksperimen tidak diubah oleh revisi ini.
 - PM2.5: `max(0, IDW + target_scale × correction)` dengan koreksi ST-GNN. Basis IDW memakai
   p = 2, k = 8 (`spatial_model/models/stgnn/sensors.py`).
@@ -38,10 +46,23 @@ Hasil polutan yang berhasil dipertahankan. `model_metadata` mencatat sumber, ver
 alasan fallback, dan sumber yang digunakan ruas. Konsentrasi tidak tersedia tetap kosong;
 nilai kosong tidak boleh diubah menjadi nol.
 
-Confidence aktif bersifat **provisional**, dengan `0.39 × exp(-d/3000)` berdasarkan jarak
-sensor dalam meter, lalu diagregasi berbobot panjang ke ruas. Nilai ini indikator heuristik,
-bukan probabilitas kebenaran atau ketidakpastian terkalibrasi. Antarmuka pengguna harus
-menjelaskan sifat estimasi dan kategori confidence; tidak boleh menyebut adanya penalti AOD.
+Confidence (revisi 29 November 2026) mengikuti **besar galat yang diharapkan, bukan metode**. Untuk tiap
+polutan, sumber estimasi (`idw_p2_k8`, `idw_p1_all`, `idw_xgboost_residual`, `lightgbm`, …; fallback `idw`
+dicari dengan power dan neighbors aktualnya, konfigurasi tanpa kalibrasi dianggap tak dikenal) dan pita jarak ke
+sensor terdekat polutan itu, RMSE LOSO ds-v0.4.0 dibagi rerata observasi menjadi galat relatif `e`, lalu
+`c = interp(e, [0, high_max, low_min, zero_at], [1; 0,7; 0,4; 0])`. Batas kategori (rendah < 0,4 ≤ sedang
+< 0,7 ≤ tinggi) jatuh tepat pada ambang galat relatif yang diterima tim. Ambang saat ini **provisional**
+(`high_max` 0,4, `low_min` 0,7, `zero_at` 1,4) dan menunggu keputusan tim; pita dan ambang ada di
+`spatial_model/configs/confidence.json`, kalibrasinya di
+[`experiments/confidence-calibration-ds-v0.4.0`](experiments/confidence-calibration-ds-v0.4.0/README.md).
+Tidak ada lagi batas 0,39 untuk IDW. Galat tidak boleh turun terhadap jarak (pita yang melanggar
+digabung), jadi confidence tidak naik terhadap jarak; di luar jarak terkalibrasi skor meluruh
+`exp(−(d − d_max)/3000)`. Skor sel adalah minimum dari kedua polutan yang punya estimasi, lalu
+diagregasi berbobot panjang ke ruas. Nilai ini indikator galat rata-rata, bukan probabilitas kebenaran.
+Antarmuka pengguna harus menjelaskan sifat estimasi dan kategori confidence; tidak boleh menyebut adanya
+penalti AOD. Respons rute membawa `estimation.pollutant_sources` (metode per polutan) agar antarmuka dapat
+menyebut bahwa PM2.5 berasal dari interpolasi sensor darat saja meskipun sumber gabungannya `hybrid`. Dokumen
+Desain Word (Tabel 3.8, UT-SDM-06) sudah diperbarui sesuai kebijakan ini.
 Verifikasi tampilan frontend berada di ruang lingkup frontend, bukan bukti penyelesaian TI-AI-05.
 
 ## Agregasi dan penelusuran wajib

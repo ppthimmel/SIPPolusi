@@ -380,6 +380,7 @@ async def solve_route_request(
             pollution_model_version=si.source.pollution_model_version,
             estimation_sources=dict(si.source.estimation_sources),
             downscaling_fallback=si.source.downscaling_fallback,
+            pollutant_sources=dict(si.source.pollutant_sources),
         ),
         notes=notes,
         fallback=fallback,

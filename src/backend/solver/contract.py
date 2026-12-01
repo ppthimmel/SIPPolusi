@@ -160,6 +160,7 @@ class SolveContext:
     pollution_model_version: str | None
     estimation_sources: dict[str, int] = field(default_factory=dict)
     downscaling_fallback: tuple[str, ...] = ()
+    pollutant_sources: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)

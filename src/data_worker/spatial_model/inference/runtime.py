@@ -6,11 +6,31 @@ import hashlib
 import json
 import logging
 import os
+import re
 
 import numpy as np
 import pandas as pd
 
 log = logging.getLogger(__name__)
+
+#: ``SPATIAL_<POLLUTANT>_VERSION`` values of this form are computed in the Worker as IDW (k0 = every station),
+#: without a registry bundle.
+IDW_VERSION = re.compile(r"idw-p(\d+(?:\.\d+)?)-k(\d+)")
+#: Served version when the environment does not set one. PM2.5: IDW p=1 over every station, the best PM2.5 model
+#: in LOSO on ds-v0.4.0 (docs/experiments/model-comparison-ds-v0.4.0).
+DEFAULT_VERSIONS = {"pm25": "idw-p1-k0", "no2": "production"}
+
+
+def idw_source(power, neighbors, settings):
+    """Grid source name of an in-Worker IDW; the fallback configuration keeps the plain name ``idw``."""
+    if float(power) == float(settings["power"]) and int(neighbors) == int(settings["neighbors"]):
+        return "idw"
+    from .confidence import idw_key
+    return idw_key(power, neighbors)
+
+
+def is_idw_source(source):
+    return source == "idw" or bool(re.fullmatch(r"idw_p\d+(?:\.\d+)?_(?:all|k\d+)", str(source)))
 
 
 def infer_registered(time_window, ground_truth, spec, settings, inputs=None, resolver=None, versions=None,
@@ -33,9 +53,22 @@ def infer_registered(time_window, ground_truth, spec, settings, inputs=None, res
         stage = "load_runtime"
         requested = None
         try:
+            wanted = versions.get(target, os.environ.get(f"SPATIAL_{target.upper()}_VERSION", DEFAULT_VERSIONS[target]))
+            idw = IDW_VERSION.fullmatch(wanted)
+            if idw:
+                stage = "predict_idw"
+                requested = wanted
+                power, neighbors = float(idw.group(1)), int(idw.group(2))
+                served = run_idw_fallback(ground_truth, spec, power=power, neighbors=neighbors, pollutants=(target,))
+                grid[f"{target}_ugm3"] = served[f"{target}_ugm3"].to_numpy()
+                grid[f"{target}_nearest_station_m"] = served[f"{target}_nearest_station_m"].to_numpy()
+                item.update(source=idw_source(power, neighbors, settings), model_version=idw_model_version(power, neighbors))
+                grid[f"{target}_source"] = item["source"]
+                provenance[target] = item
+                continue
             from spatial_model.inference.serving import load_model, predict_grid
             stage = "resolve_registry"
-            bundle, identity = resolver(target, versions.get(target, os.environ.get(f"SPATIAL_{target.upper()}_VERSION", "production")))
+            bundle, identity = resolver(target, wanted)
             requested = identity
             stage = "load_bundle"
             loaded = load_model(bundle, target, runtime_contract)

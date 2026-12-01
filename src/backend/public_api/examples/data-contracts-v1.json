@@ -282,7 +282,8 @@
         "disclaimer": "Estimasi konsentrasi polutan merupakan keluaran model, bukan hasil pengukuran langsung, dan dapat berbeda dari kondisi udara sebenarnya. Gunakan rute ini sebagai alat bantu keputusan.",
         "estimation": {
           "source": "idw",
-          "fallback_pollutants": []
+          "fallback_pollutants": [],
+          "pollutant_sources": {}
         }
       }
     }
@@ -786,7 +787,8 @@
           "disclaimer": "Estimasi konsentrasi polutan merupakan keluaran model, bukan hasil pengukuran langsung, dan dapat berbeda dari kondisi udara sebenarnya. Gunakan rute ini sebagai alat bantu keputusan.",
           "estimation": {
             "source": "idw",
-            "fallback_pollutants": []
+            "fallback_pollutants": [],
+            "pollutant_sources": {}
           }
         }
       }
@@ -955,7 +957,8 @@
           "disclaimer": "Estimasi konsentrasi polutan merupakan keluaran model, bukan hasil pengukuran langsung, dan dapat berbeda dari kondisi udara sebenarnya. Gunakan rute ini sebagai alat bantu keputusan.",
           "estimation": {
             "source": "idw",
-            "fallback_pollutants": []
+            "fallback_pollutants": [],
+            "pollutant_sources": {}
           }
         }
       }

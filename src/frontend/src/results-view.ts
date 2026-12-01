@@ -2,6 +2,7 @@ import { compareRoutes, type Comparison } from "./compare";
 import { clear, h, icon } from "./dom";
 import {
   confidenceCategory,
+  estimationSourceLabel,
   fmtDistance,
   fmtExposure,
   fmtMinutes,
@@ -326,6 +327,7 @@ function detailSection(resp: RouteResponse): HTMLElement {
   const rows: [string, string][] = [];
   const airQuality = fmtDateTimeWib(m.timeWindowStart);
   if (airQuality) rows.push([tr("Data kualitas udara", "Air-quality data"), airQuality]);
+  rows.push([tr("Sumber estimasi", "Estimate source"), estimationSourceLabel(m.estimationSource, m.downscalingFallback, m.pollutantSources)]);
   if (m.graphVersion) {
     rows.push([tr("Versi data jalan", "Road data version"), fmtGraphVersionDate(m.graphVersion) ?? m.graphVersion]);
   }

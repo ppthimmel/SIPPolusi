@@ -139,6 +139,7 @@ def test_single_gat_halo_matches_full_graph():
 
 
 def test_independent_fallback_and_input_identity(monkeypatch):
+    monkeypatch.setenv('SPATIAL_PM25_VERSION','production')   # registry path, not the in-Worker IDW default
     from contracts import TimeWindow
     from spatial_model.data.grid import GridSpec
     from spatial_model.inference.runtime import infer_registered
@@ -166,6 +167,34 @@ def test_independent_fallback_and_input_identity(monkeypatch):
             raise ConnectionError('registry unavailable')
         return Path('fixture'), 'pm25:2'
     assert infer_registered(*args,inputs=inputs,resolver=resolve_v2)[2] != identity
+
+
+def test_pm25_defaults_to_in_worker_idw_p1_all(monkeypatch):
+    from contracts import TimeWindow
+    from spatial_model.data.grid import GridSpec
+    from spatial_model.inference.runtime import infer_registered
+    from spatial_model.models.idw import idw_interpolate
+    from spatial_model.data.grid import to_grid_xy
+    monkeypatch.delenv('SPATIAL_PM25_VERSION', raising=False)
+    gt = pd.DataFrame(dict(station_id=['a','b','c','a'],lon=[106.80,106.81,106.83,106.80],lat=[-6.20,-6.21,-6.19,-6.20],
+                           pollutant=['pm25','pm25','pm25','no2'],value=[10.,30.,50.,20.]))
+    spec=GridSpec.from_bbox((106.8,-6.2,106.801,-6.199))
+    calls=[]
+    def resolve(target, selector):
+        calls.append(target)
+        raise ConnectionError('registry unavailable')
+    start = pd.Timestamp('2026-09-29T12:00Z').to_pydatetime()
+    grid,meta,_,_=infer_registered(TimeWindow(start, start+pd.Timedelta(hours=1)),gt,spec,{'power':2,'neighbors':8},
+                                   resolver=resolve)
+    assert calls == ['no2']                                   # PM2.5 never asks the registry
+    assert meta['pm25'] == {'source': 'idw_p1_all', 'model_version': 'idw-p1-k0'}
+    assert (grid.pm25_source == 'idw_p1_all').all()
+    pm = gt[gt.pollutant == 'pm25']
+    sx, sy = to_grid_xy(pm.lon.to_numpy(), pm.lat.to_numpy())
+    cx, cy = spec.cell_centers()
+    expected = idw_interpolate(np.column_stack([sx, sy]), pm.value.to_numpy(), np.column_stack([cx, cy]), 1.0, 0)
+    assert np.allclose(grid.pm25_ugm3, expected['value'])
+    assert np.allclose(grid.pm25_nearest_station_m, expected['nearest_m'])
 
 
 def test_registry_rejects_corrupt_cached_artifact(tmp_path, monkeypatch):

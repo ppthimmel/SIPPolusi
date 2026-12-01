@@ -65,18 +65,22 @@ def _feature(route: RouteResult) -> dict[str, Any]:
     }
 
 
-def estimation_summary(estimation_sources: dict[str, int], fallback: tuple[str, ...]) -> dict[str, Any]:
+def estimation_summary(estimation_sources: dict[str, int], fallback: tuple[str, ...],
+                       pollutant_sources: dict[str, str] | None = None) -> dict[str, Any]:
     """Where the route's pollution estimates came from (TI-SE-10, D-07).
 
     source: the subgraph's single estimation_source (idw = interpolation of ground
     sensors only; stgnn or hybrid = the downscaling model took part), "mixed" when
-    the edges disagree, null when the cache did not record it."""
+    the edges disagree, null when the cache did not record it. pollutant_sources:
+    the method of each pollutant (e.g. pm25 idw_p1_all, no2 idw_xgboost_residual),
+    which "hybrid" alone does not tell."""
     known = set(estimation_sources) - {"unknown"}
     if len(estimation_sources) == 1 and known:
         source = known.pop()
     else:
         source = "mixed" if len(estimation_sources) > 1 else None
-    return {"source": source, "fallback_pollutants": list(fallback)}
+    sources = {p: s for p, s in sorted((pollutant_sources or {}).items()) if p in ("pm25", "no2")}
+    return {"source": source, "fallback_pollutants": list(fallback), "pollutant_sources": sources}
 
 
 def build_geojson_response(result: SolveResult) -> dict[str, Any]:
@@ -98,7 +102,7 @@ def build_geojson_response(result: SolveResult) -> dict[str, Any]:
             "graph_version": c.graph_version,
             "model_version": {"downscaling": c.pollution_model_version, "route_policy": result.model_version},
             "route_model": result.route_model,
-            "estimation": estimation_summary(c.estimation_sources, c.downscaling_fallback),
+            "estimation": estimation_summary(c.estimation_sources, c.downscaling_fallback, c.pollutant_sources),
             "solver": result.solver,
             "comparison": {
                 "delta_travel_time_min": result.delta_travel_time_min,
