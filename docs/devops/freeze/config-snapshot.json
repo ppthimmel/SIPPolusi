@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-01T09:16:36Z",
+  "generated_at": "2026-12-01T10:35:30Z",
   "generator": "scripts/gcp/config_snapshot.py",
   "project": "sippolusi",
   "region": "asia-southeast2",
@@ -351,7 +351,7 @@
     "sippolusi-db": {
       "database_version": "POSTGRES_18",
       "region": "asia-southeast2",
-      "tier": "db-f1-micro",
+      "tier": "db-g1-small",
       "edition": "ENTERPRISE",
       "availability": "ZONAL",
       "activation_policy": "ALWAYS",

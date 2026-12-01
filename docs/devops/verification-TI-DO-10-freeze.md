@@ -35,8 +35,11 @@ pembacaan GCP memakai perintah `gcloud describe`/`list` (hanya baca); tidak ada 
 ## 2. Snapshot teredaksi
 
 `python3 scripts/gcp/config_snapshot.py --write docs/devops/freeze/config-snapshot.json`, 1 Desember 08.51 UTC
-(±60 detik). Ditulis ulang 09.16 UTC (`generated_at`) setelah review PR #130: hanya `secret_mounts` menjadi
-`volume_mounts`.
+(±60 detik). Ditulis ulang dua kali, keduanya tercatat di "Setelah pembekuan" `CHANGELOG.md`:
+- 09.16 UTC: hanya `secret_mounts` menjadi `volume_mounts`;
+- 10.35 UTC: tier Cloud SQL `db-g1-small`. Sebelum penulisan ulang, `--check` melaporkan tepat satu perbedaan,
+  `~ cloud_sql.sippolusi-db.tier: "db-f1-micro" -> "db-g1-small"`. Ini contoh nyata pemeriksaan penyimpangan pada
+  perubahan sungguhan.
 
 | Bagian | Isi |
 |---|---|
