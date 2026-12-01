@@ -197,6 +197,39 @@ def test_pm25_defaults_to_in_worker_idw_p1_all(monkeypatch):
     assert np.allclose(grid.pm25_nearest_station_m, expected['nearest_m'])
 
 
+@pytest.mark.parametrize("fallback, model_meta, expected", [
+    ({'power': 2, 'neighbors': 8}, {}, 'idw'),                                        # serving's p2 k8 = fallback
+    ({'power': 1, 'neighbors': 0}, {}, 'idw_p2_k8'),                                  # keys absent: serving constants
+    ({'power': 1, 'neighbors': 0}, {'idw_power': 2.0, 'idw_neighbors': 8}, 'idw_p2_k8'),
+])
+def test_epoch_zero_pm25_is_scored_with_the_models_own_idw(monkeypatch, fallback, model_meta, expected):
+    """An epoch-zero STGNN predicts IDW p2 k8; a fallback configured otherwise must not lend it its calibration."""
+    monkeypatch.setenv('SPATIAL_PM25_VERSION', 'production')
+    from contracts import TimeWindow
+    from spatial_model.data.grid import GridSpec
+    from spatial_model.inference.runtime import infer_registered
+    from spatial_model.inference.confidence import calibration_sources, grid_confidence, estimate_confidence
+    from spatial_model.inference import serving
+    gt = pd.DataFrame(dict(station_id=['s', 's'], lon=[106.8, 106.8], lat=[-6.2, -6.2], pollutant=['pm25', 'no2'],
+                           value=[10., 20.]))
+    spec = GridSpec.from_bbox((106.8, -6.2, 106.801, -6.199))
+    def resolve(target, selector):
+        if target == 'no2':
+            raise ConnectionError('registry unavailable')
+        return Path('fixture'), 'pm25:3'
+    monkeypatch.setattr(serving, 'load_model', lambda *args: SimpleNamespace(metadata={'estimation_source': 'idw', **model_meta}))
+    monkeypatch.setattr(serving, 'predict_grid', lambda *args: np.full(spec.n_cells, 12.))
+    inputs = SimpleNamespace(readings=pd.DataFrame({'x': [1]}), fingerprint='f')
+    start = pd.Timestamp('2026-09-29T12:00Z').to_pydatetime()
+    grid, meta, _, _ = infer_registered(TimeWindow(start, start + pd.Timedelta(hours=1)), gt, spec, fallback,
+                                        inputs=inputs, resolver=resolve)
+    assert meta['pm25']['source'] == expected and meta['pm25']['note'] == 'Validation selected epoch-zero IDW'
+    assert (grid.pm25_source == expected).all()
+    assert set(calibration_sources(grid.pm25_source.to_numpy(), fallback)) == {'idw_p2_k8'}
+    scores = grid_confidence(grid, fallback)['pm25']
+    assert np.allclose(scores, estimate_confidence('pm25', 'idw_p2_k8', grid.pm25_nearest_station_m.to_numpy()))
+
+
 def test_registry_rejects_corrupt_cached_artifact(tmp_path, monkeypatch):
     from spatial_model.artifacts import registry
     from spatial_model.artifacts.bundles import digest

@@ -9,6 +9,7 @@ raised instead of inventing one.
 """
 from __future__ import annotations
 
+import re
 from collections import Counter
 from statistics import median
 
@@ -112,13 +113,58 @@ def downscaling_fallbacks(edges: list[PlannedEdge], model_metadata: dict) -> tup
     return tuple(sorted(p for p, m in model_metadata.items() if isinstance(m, dict) and m.get("fallback_reason")))
 
 
-def pollutant_sources(edges: list[PlannedEdge], model_metadata: dict) -> dict[str, str]:
-    """Estimation method of each pollutant in the window (model_metadata[pollutant].source), e.g.
-    pm25 → idw_p1_all (ground-sensor interpolation, the configured method) and no2 → idw_xgboost_residual.
+#: Per-pollutant source of a request subgraph whose edges (or the grid cells under them) used more than one method:
+#: MIXED when a downscaling model took part alongside IDW, MIXED_IDW when every method was an IDW variant.
+MIXED = "mixed"
+MIXED_IDW = "mixed_idw"
+_IDW_SOURCE = re.compile(r"idw|idw_p\d+(?:\.\d+)?_(?:all|k\d+)")
 
+
+def is_idw_source(source: str) -> bool:
+    """IDW sources: the fallback "idw" and configured parameter sets such as "idw_p1_all" or "idw_p2_k8"."""
+    return source == MIXED_IDW or bool(_IDW_SOURCE.fullmatch(source))
+
+
+def estimated_metadata_ids(edges: list[PlannedEdge], weights: dict[int, EdgeWeight]) -> tuple[set[int], bool]:
+    """metadata_id of the edges whose weight is an estimate (not the imputed median): the edges
+    pollutant_sources describes, the same ones count_sources counts. The flag is True when some of them are
+    legacy rows without a metadata_id (their per-row metadata is not read without lineage)."""
+    ids: set[int] = set()
+    legacy = False
+    for e in edges:
+        w = weights.get(e.edge_id)
+        if e.weight_source == ESTIMATE and w is not None:
+            if w.metadata_id is None:
+                legacy = True
+            else:
+                ids.add(w.metadata_id)
+    return ids, legacy
+
+
+def pollutant_sources(edge_metadata: list[dict]) -> dict[str, str]:
+    """Estimation method of each pollutant over the request subgraph's estimated edges (the same edges
+    count_sources counts), e.g. pm25 → idw_p1_all
+    (ground-sensor interpolation, the configured method) and no2 → idw_xgboost_residual.
+
+    edge_metadata: the distinct model_metadata values of those edges (their metadata_id rows,
+    PollutionRepository.model_metadata_by_id). Each pollutant entry names its source and, when the Data Worker
+    recorded them, the sources of the grid cells the edge crosses (cell_sources). One method over all of them gives
+    its name; several give MIXED (model and IDW) or MIXED_IDW (IDW variants only), never the method of one edge.
     The combined estimation_source of a window with one IDW and one model pollutant is "hybrid", which alone
     cannot tell which pollutant used ground sensors only. Empty without estimates or for legacy rows."""
-    if not any(e.weight_source == ESTIMATE for e in edges):
-        return {}
-    return {p: m["source"] for p, m in sorted(model_metadata.items())
-            if p in ("pm25", "no2") and isinstance(m, dict) and isinstance(m.get("source"), str)}
+    found: dict[str, set[str]] = {}
+    for metadata in edge_metadata:
+        for p in ("pm25", "no2"):
+            item = metadata.get(p) if isinstance(metadata, dict) else None
+            if not isinstance(item, dict):
+                continue
+            cells = item.get("cell_sources")
+            names = cells if isinstance(cells, list) and cells else [item.get("source")]
+            found.setdefault(p, set()).update(n for n in names if isinstance(n, str) and n != MIXED)
+    out = {}
+    for p, names in sorted(found.items()):
+        if len(names) == 1:
+            out[p] = names.pop()
+        elif names:
+            out[p] = MIXED_IDW if all(is_idw_source(n) for n in names) else MIXED
+    return out

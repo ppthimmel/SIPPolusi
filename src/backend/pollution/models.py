@@ -73,6 +73,9 @@ class EdgeWeight:
     written_at: datetime | None = None
     model_metadata: dict = field(default_factory=dict)
     trace_run_id: str | None = None
+    # The run's shared model_metadata row (pollution.edge_metadata); None for legacy
+    # rows, which carry their own copy. Read even without lineage: one integer per edge.
+    metadata_id: int | None = None
 
 
 @dataclass(slots=True)

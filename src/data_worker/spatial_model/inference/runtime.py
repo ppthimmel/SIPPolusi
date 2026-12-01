@@ -84,7 +84,11 @@ def infer_registered(time_window, ground_truth, spec, settings, inputs=None, res
             item.update(source=model_source(target, loaded.metadata), model_version=identity,
                         fallback_cells=int((~valid).sum()))
             if target == "pm25" and loaded.metadata.get("estimation_source") == "idw":
-                item["source"] = "idw"
+                # Named after the model's own IDW (serving's sensors.py constants unless the bundle records them),
+                # so a fallback configured differently does not lend it its calibration.
+                from spatial_model.models.stgnn.sensors import IDW_NEIGHBORS, IDW_POWER
+                item["source"] = idw_source(loaded.metadata.get("idw_power", IDW_POWER),
+                                            loaded.metadata.get("idw_neighbors", IDW_NEIGHBORS), settings)
                 item["note"] = "Validation selected epoch-zero IDW"
             compatibility = getattr(loaded, "compatibility", None)
             if compatibility is not None and compatibility.status != "compatible":

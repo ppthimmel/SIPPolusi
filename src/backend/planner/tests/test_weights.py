@@ -11,7 +11,8 @@ from osm.models import Mode, ModeProfile
 from osm.tests.conftest import edge, grid_graph
 from osm.models import BBox, RoadGraph, RoadNode
 from planner.models import ESTIMATE, IMPUTED_MEDIAN
-from planner.weights import attach_edge_weights, downscaling_fallbacks, pollutant_sources
+from planner.weights import (MIXED, MIXED_IDW, attach_edge_weights, downscaling_fallbacks, estimated_metadata_ids,
+                             pollutant_sources)
 
 from .conftest import ORIGIN_LAT, ORIGIN_LON, VERSION, pollution_read, weight
 
@@ -121,9 +122,29 @@ def test_pollutant_sources_reports_each_pollutants_method():
     sub = ten_edge_subgraph()
     meta = {"pm25": {"source": "idw_p1_all", "model_version": "idw-p1-k0"},
             "no2": {"source": "idw_xgboost_residual", "model_version": "spatial-downscaling-no2:2"}}
-    edges, _ = attach_edge_weights(sub, pollution_read([weight(i) for i in range(1, 11)]), WALK)
-    assert pollutant_sources(edges, meta) == {"no2": "idw_xgboost_residual", "pm25": "idw_p1_all"}
+    read = pollution_read([weight(i, metadata_id=7 if i % 2 else None) for i in range(1, 11)])
+    edges, _ = attach_edge_weights(sub, read, WALK)
+    assert estimated_metadata_ids(edges, read.weights_by_edge_id()) == ({7}, True)  # even edges: legacy rows
+    assert pollutant_sources([meta]) == {"no2": "idw_xgboost_residual", "pm25": "idw_p1_all"}
     assert downscaling_fallbacks(edges, meta) == ()
-    assert pollutant_sources(edges, {}) == {}
-    imputed, _ = attach_edge_weights(sub, pollution_read([weight(99)]), WALK)
-    assert pollutant_sources(imputed, meta) == {}
+    assert pollutant_sources([]) == {} and pollutant_sources([{}]) == {}  # no estimates; legacy rows
+    read = pollution_read([weight(99, metadata_id=3)])
+    imputed, _ = attach_edge_weights(sub, read, WALK)
+    assert estimated_metadata_ids(imputed, read.weights_by_edge_id()) == (set(), False)
+
+
+@pytest.mark.parametrize("values, expected", [
+    # Registered NO2 model on most edges, IDW fallback cells on others (partial fallback).
+    ([{"no2": {"source": "lightgbm", "cell_sources": ["lightgbm"]}},
+      {"no2": {"source": "idw", "cell_sources": ["idw"]}}], {"no2": MIXED}),
+    # One edge already crosses model and IDW cells: its cell_sources decide, not its "mixed" label.
+    ([{"no2": {"source": "mixed", "cell_sources": ["idw", "lightgbm"]}}], {"no2": MIXED}),
+    # Only IDW variants (epoch-zero PM2.5 IDW p2 k8 next to fallback IDW): ground sensors only.
+    ([{"pm25": {"source": "idw_p2_k8", "cell_sources": ["idw_p2_k8"]}},
+      {"pm25": {"source": "idw", "cell_sources": ["idw"]}}], {"pm25": MIXED_IDW}),
+    # The same method everywhere stays its own name; rows written before cell_sources use source.
+    ([{"pm25": {"source": "idw_p1_all"}}, {"pm25": {"source": "idw_p1_all", "cell_sources": ["idw_p1_all"]}}],
+     {"pm25": "idw_p1_all"}),
+])
+def test_pollutant_sources_follow_every_estimated_edge(values, expected):
+    assert pollutant_sources(values) == expected

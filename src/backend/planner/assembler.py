@@ -12,12 +12,14 @@ reported before a failed pollution read (503), because the user can act on them.
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Mapping
 from typing import Any
 
 from starlette.concurrency import run_in_threadpool
 
 from osm.config import OsmSettings
+from osm.errors import CacheUnavailable
 from osm.graph import assemble_request_subgraph, compute_request_bbox
 from osm.repository import OsmRepository
 from pollution.repository import PollutionRepository
@@ -25,7 +27,10 @@ from pollution.repository import PollutionRepository
 from .models import SnappedPoint, SolverInput, SourceMetadata
 from .schemas import RouteRequestIn
 from .validation import validate_route_request
-from .weights import attach_edge_weights, count_sources, downscaling_fallbacks, pollutant_sources
+from .weights import (attach_edge_weights, count_sources, downscaling_fallbacks, estimated_metadata_ids,
+                      pollutant_sources)
+
+logger = logging.getLogger(__name__)
 
 
 async def build_solver_input(
@@ -52,9 +57,10 @@ async def build_solver_input(
     if isinstance(read, BaseException):
         raise read
     edges, status = attach_edge_weights(subgraph, read, request.profile, request.pollutant)  # R11
-    estimation, background = count_sources(edges, read.weights_by_edge_id())
+    by_edge = read.weights_by_edge_id()
+    estimation, background = count_sources(edges, by_edge)
     # Weights are read without lineage (one row per edge stays small), so the run's
-    # per-pollutant provenance comes from one row of the window instead.
+    # fallback reasons come from one row of the window.
     provenance = await pollution.window_model_metadata(read.window)
 
     return SolverInput(
@@ -76,8 +82,26 @@ async def build_solver_input(
             background_sources=background,
             rejected_graph_rows=dict(subgraph.rejected),
             downscaling_fallback=downscaling_fallbacks(edges, provenance),
-            pollutant_sources=pollutant_sources(edges, provenance),
+            pollutant_sources=await _pollutant_sources(pollution, edges, by_edge, provenance),
         ),
         nodes={node_id: node.point for node_id, node in subgraph.nodes.items()},
         edges=edges,
     )
+
+
+async def _pollutant_sources(pollution: PollutionRepository, edges, by_edge, window_metadata: dict) -> dict[str, str]:
+    """Per-pollutant sources of the subgraph's estimated edges, from the metadata_id each weight row carries.
+
+    Best-effort: the lookup only labels the route, so when it fails (timeout, no pooled connection) the route
+    still succeeds with an empty map, which clients already treat as "not recorded". Legacy rows without a
+    metadata_id contribute the window's metadata, as before."""
+    ids, legacy = estimated_metadata_ids(edges, by_edge)
+    try:
+        by_id = await pollution.model_metadata_by_id(ids)
+    except CacheUnavailable as exc:
+        logger.warning("pollutant_sources unavailable for this route (%s: %s)", exc.reason, exc)
+        return {}
+    values = [by_id[i] for i in sorted(ids) if i in by_id]
+    if legacy:
+        values.append(window_metadata)
+    return pollutant_sources(values)

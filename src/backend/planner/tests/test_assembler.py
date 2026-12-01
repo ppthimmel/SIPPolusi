@@ -47,6 +47,35 @@ async def test_partial_pollution_cache_is_flagged(osm_repo, settings):
     assert all(e.confidence_score == 0 and e.exposure_index > 0 for e in imputed)
 
 
+async def test_pollutant_sources_come_from_every_estimated_edge_not_the_windows_first(osm_repo, settings):
+    """The window's first row says NO2 came from the model; some of this subgraph's edges fell back to IDW cells.
+    The ids come with the weights; imputed edges (no estimate) do not count."""
+    model = {"no2": {"source": "lightgbm", "cell_sources": ["lightgbm"]}, "pm25": {"source": "idw_p1_all"}}
+    idw = {"no2": {"source": "idw", "cell_sources": ["idw"]}, "pm25": {"source": "idw_p1_all"}}
+    weights = [weight(i, metadata_id=2 if i == 7 else 1) for i in range(1, 40)]  # edge 40 has no estimate
+    by_id = {1: model, 2: idw, 3: {"pm25": {"source": "x"}}}
+    repo = FakePollutionRepository(weights, model_metadata=model, metadata_by_id=by_id)
+    si = await plan(request_body(), osm_repo, repo, settings)
+    assert si.source.pollutant_sources == {"no2": "mixed", "pm25": "idw_p1_all"}
+    assert si.source.downscaling_fallback == () and repo.metadata_calls == [{1, 2}]
+    only_model = FakePollutionRepository([weight(i, metadata_id=1) for i in range(1, 41)], metadata_by_id=by_id)
+    assert (await plan(request_body(), osm_repo, only_model, settings)).source.pollutant_sources == {
+        "no2": "lightgbm", "pm25": "idw_p1_all"}
+    # Legacy rows (no metadata_id) contribute the window's metadata.
+    legacy = FakePollutionRepository(model_metadata=model)
+    assert (await plan(request_body(), osm_repo, legacy, settings)).source.pollutant_sources == {
+        "no2": "lightgbm", "pm25": "idw_p1_all"}
+
+
+async def test_route_survives_a_failed_pollutant_source_lookup(osm_repo, settings, caplog):
+    """The lookup only labels the route: a timeout or an exhausted pool leaves pollutant_sources empty, not a 503."""
+    fail = CacheUnavailable("Kueri basis data cache melewati statement_timeout.", CacheUnavailable.QUERY_TIMEOUT)
+    repo = FakePollutionRepository([weight(i, metadata_id=1) for i in range(1, 41)], metadata_fail=fail)
+    si = await plan(request_body(), osm_repo, repo, settings)
+    assert si.source.pollutant_sources == {} and len(si.edges) == 40
+    assert "pollutant_sources unavailable" in caplog.text
+
+
 async def test_invalid_and_outside_requests_do_not_touch_the_caches(osm_repo, pollution_repo, settings):
     with pytest.raises(InvalidRequest):
         await plan(request_body(alpha=0.7, beta=0.7), osm_repo, pollution_repo, settings)

@@ -452,7 +452,7 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "Metode estimasi per polutan. idw, idw_p1_all, idw_p2_k8 (idw_p<power>_<k|all>) = interpolasi sensor darat saja; lainnya (idw_xgboost_residual, lightgbm, xgboost, idw_stgnn_residual) = model downscaling. Kosong bila cache tidak mencatatnya. Metode IDW tanpa fallback_reason adalah metode yang dikonfigurasi, bukan fallback",
+          "description": "Metode estimasi per polutan. idw, idw_p1_all, idw_p2_k8 (idw_p<power>_<k|all>) = interpolasi sensor darat saja; lainnya (idw_xgboost_residual, lightgbm, xgboost, idw_stgnn_residual) = model downscaling. Kosong bila cache tidak mencatatnya. Dihitung dari semua ruas berestimasi pada subgraf permintaan dan sel grid yang dilaluinya, bukan dari satu ruas: mixed = model downscaling dan IDW sama-sama dipakai; mixed_idw = beberapa varian IDW, semuanya hanya sensor darat. Polutan di fallback_pollutants gagal memakai modelnya untuk seluruh run; idw tanpa polutan itu di fallback_pollutants berarti metode yang dikonfigurasi, atau sel di luar jangkauan model terdaftar",
           "propertyNames": {
             "enum": [
               "pm25",
@@ -1729,7 +1729,7 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "Metode estimasi per polutan (model_metadata[polutan].source)",
+          "description": "Metode estimasi per polutan atas ruas subgraf yang berestimasi; mixed = model dan IDW, mixed_idw = beberapa varian IDW",
           "title": "Pollutant Sources",
           "type": "object"
         }
