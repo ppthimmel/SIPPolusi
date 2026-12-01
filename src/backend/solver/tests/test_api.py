@@ -25,12 +25,13 @@ def make_client(settings, osm_repo, pollution_repo):
     return make
 
 
-def test_solve_with_default_mock(make_client):
+def test_solve_with_default_weighted(make_client):
+    """Without ROUTE_SOLVER_PROVIDER the Backend routes with weighted A* (the default since frontend-enhancement-2)."""
     with make_client() as c:
         resp = c.post("/v1/routes/solve", json=request_body(), headers={"X-Request-ID": "abc"})
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["solver"] == "mock" and body["route_source"] == "policy" and body["model_version"] == "mock-1"
+    assert body["solver"] == "weighted" and body["route_source"] == "policy" and body["model_version"] == "weighted-astar-1"
     for role in ("recommended", "comparison"):
         route = body[role]
         assert route["role"] == role and route["geometry"]["type"] == "LineString"

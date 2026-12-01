@@ -8,9 +8,9 @@ import {
   submitRouteRequest,
   surfaceZoom,
 } from "./api";
-import { buildRouteRequest } from "./validation";
+import { buildRouteRequest } from "./route-options";
 
-const request = buildRouteRequest({ lat: -6.2088, lon: 106.8456 }, { lat: -6.225, lon: 106.8 }, "walk", 0.5);
+const request = buildRouteRequest({ lat: -6.2088, lon: 106.8456 }, { lat: -6.225, lon: 106.8 }, "walk", "balanced");
 
 function feature(role: string, over: Record<string, unknown> = {}, coords: unknown = [[106.8456, -6.2088], [106.8, -6.225]]) {
   return {

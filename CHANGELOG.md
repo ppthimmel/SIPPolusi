@@ -16,7 +16,16 @@ juga dicatat di sini, lalu snapshot diperbarui:
 
 Format: `- YYYY-MM-DD — <PR atau perintah>: <apa yang berubah dan alasannya>. Snapshot: diperbarui/tidak perlu.`
 
-- 2026-12-01 — PR (#111, perbaikan gateway): alamat klien untuk *rate limiting* (PNF-05) di gateway dan frontend.
+- 2026-12-01 — PR #132: `scripts/gcp/deploy.sh cache_api` memakai `ROUTE_SOLVER_PROVIDER=weighted` (A* berbobot di
+  proses Cache API), bukan `morl`. Bawaan `solver/config.py` dan `src/backend/osm/.env.example` ikut menjadi `weighted`.
+  - Alasan: model rute bawaan kini weighted A*. Frontend meminta dua rute per pencarian (α = 0 dan α = 0,5; rute
+    α = 1 adalah rute pembanding), dan weighted A* deterministik serta tidak bergantung pada registry model.
+  - `morl` tetap tersedia lewat variabel yang sama (lihat `docs/devops/recovery-runbook.md`). `MLFLOW_TRACKING_URI`
+    tetap di-*set*, jadi kembali ke `morl` cukup mengubah satu nilai.
+  - Berlaku pada *deploy* sesudah PR digabung. Snapshot: diperbarui sesudah *deploy* itu
+    (`python3 scripts/gcp/config_snapshot.py --write docs/devops/freeze/config-snapshot.json`); sampai saat itu
+    snapshot masih mencatat `morl`, yang memang masih berjalan.
+- 2026-12-01 — PR #131 (issue #111): alamat klien untuk *rate limiting* (PNF-05) di gateway dan frontend.
   - Masalah: gateway mempercayai `X-Real-IP` dari siapa pun (`set_real_ip_from 0.0.0.0/0`). Di Cloud Run tidak ada
     yang mengisi atau menghapus header itu. Akibatnya klien mana pun dapat mengambil *bucket* baru dengan mengirimnya:
     15 permintaan rute serentak dengan `X-Real-IP` berbeda semuanya 200, padahal tanpa header 6 lolos dan 9 ditolak
