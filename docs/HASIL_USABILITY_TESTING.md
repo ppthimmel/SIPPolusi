@@ -11,9 +11,13 @@ Empat peserta menyelesaikan UTL-01 tanpa bantuan (4/4 atau 100%), melampaui targ
 Rata-rata System Usability Scale (SUS) adalah 90/100, melampaui target ≥68.
 UTL-02 mempunyai penyelesaian tanpa bantuan paling rendah (2/4). Pada UTL-05 yang
 dilaksanakan, peserta diminta menjelaskan keyakinan terhadap estimasi berdasarkan informasi pada layar.
-Pengujian ini **tidak membuktikan** pemahaman atas kondisi data tidak mutakhir atau fallback.
+Untuk issue #114, cakupan UTL-05 dipersempit pada aspek ketidakpastian melalui pemahaman
+informasi confidence tersebut. Pengujian ini belum menguji pemahaman kondisi data tidak
+mutakhir atau fallback, yang memerlukan pengujian lanjutan.
 
 Temuan ini bersifat deskriptif untuk empat peserta pejalan kaki dan kondisi yang diuji.
+Sampel kecil membatasi kekuatan uji dan generalisasi, sehingga diperlukan peserta lebih
+banyak untuk analisis inferensial yang memadai.
 Status dan waktu berasal dari catatan assessor. Detail sebagian bantuan belum tercatat.
 
 ## Tujuan, peserta, dan pelaksanaan
