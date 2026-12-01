@@ -39,6 +39,17 @@ Format: `- YYYY-MM-DD — <PR atau perintah>: <apa yang berubah dan alasannya>. 
   - Dengan versi `package-lock.json`: `vitest` 212 lulus, `tsc --noEmit` bersih, `npm run build` berhasil.
   - Versi yang lebih baru dapat diambil dengan `npm update` lalu commit `package-lock.json`. Snapshot: perbarui
   setelah *deploy* CI dari merge PR ini (tag dan digest semua image aplikasi berganti).
+- 2026-12-01 — PR pelatihan terjadwal NO₂ (`spatial_model.pipeline`): menambah `scripts/gcp/jobs/model-training.yaml`
+  dan target `deploy.sh model-training` (tidak termasuk `all`), aturan alert `ModelTrainingFailed`, `ARG GIT_SHA` di
+  `src/data_worker/Dockerfile` dan `GIT_SHA=${{ github.sha }}` di build-args `deploy-gcp.yml` (supaya laporan dan bundle
+  mencatat commit; image tidak punya git). Alasan: pelatihan ulang NO₂ yang dulu manual (ds-v0.4.0) menjadi job bulanan
+  yang berhenti di alias `candidate`; promosi tetap keputusan tim.
+  - Tidak ada yang berubah di GCP oleh PR ini: job, Cloud Scheduler `model-training-monthly` (dibuat PAUSED), dan izin
+    `run.invoker` dibuat dengan tangan setelah merge (`scripts/gcp/README.md`, "Pelatihan terjadwal NO2") dan dicatat di
+    sini saat dikerjakan. Kode inferensi dan alias `production` tidak disentuh.
+  - Merge ke `dev` men-*deploy* image `data-worker` baru lewat CI. Jalur Data Worker yang ada tidak berubah perilakunya
+    (hanya `ds-auto-*` diterima sebagai versi dataset dan `git` yang tidak ada tidak lagi menggagalkan pembuatan snapshot).
+  - Snapshot: perbarui setelah job dan scheduler benar-benar dibuat di GCP.
 
 ## 1.0.0 — Pembekuan konfigurasi (1 Desember 2026)
 

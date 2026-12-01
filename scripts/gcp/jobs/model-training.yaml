@@ -1,0 +1,62 @@
+# Scheduled NO2 training (spatial_model.pipeline): extends the dataset, builds a ds-auto-* snapshot, trains and evaluates
+# XGBoost + IDW correction with LOSO, registers the model with alias `candidate` when the quality gates pass.
+# It never moves `production`; promotion is a team decision (model-register, PROMOTE=no2:<version>).
+# :latest is the image of the last successful deploy; run replace again to pick up a newer one.
+#   scripts/gcp/deploy.sh model-training                 (= gcloud run jobs replace this file; not part of `all`)
+#   gcloud run jobs execute model-training --region asia-southeast2 --wait
+# Cloud Scheduler `model-training-monthly` (40 19 1 * * UTC) runs it; it is created PAUSED (scripts/gcp/README.md).
+# Memory: gen2 keeps /tmp in memory. 16Gi is the starting value; set it from the peak of the first test execution.
+apiVersion: run.googleapis.com/v1
+kind: Job
+metadata:
+  name: model-training
+  labels:
+    cloud.googleapis.com/location: asia-southeast2
+spec:
+  template:
+    metadata:
+      annotations:
+        run.googleapis.com/execution-environment: gen2
+        # Cloud SQL (private IP) and the internal-only model-registry / pushgateway: same VPC settings as deploy.sh.
+        run.googleapis.com/network-interfaces: '[{"network":"default","subnetwork":"default"}]'
+        run.googleapis.com/vpc-access-egress: private-ranges-only
+    spec:
+      taskCount: 1
+      template:
+        spec:
+          serviceAccountName: sippolusi-tools@sippolusi.iam.gserviceaccount.com
+          maxRetries: 0
+          timeoutSeconds: '21600'
+          containers:
+            - image: asia-southeast2-docker.pkg.dev/sippolusi/sippolusi/data-worker:latest
+              command: [python]
+              args: [-m, spatial_model.pipeline, run, --root, /bucket/training]
+              env:
+                - {name: MLFLOW_TRACKING_URI, value: "https://model-registry-87531247158.asia-southeast2.run.app"}
+                - {name: PUSHGATEWAY_URL, value: "https://pushgateway-87531247158.asia-southeast2.run.app"}
+                - {name: SPKU_DB_SCHEMA, value: ground_truth}
+                - {name: THREADS, value: "4"}
+                - {name: OMP_NUM_THREADS, value: "4"}
+                - {name: LOG_FORMAT, value: json}
+                - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
+                - {name: PYTHONUNBUFFERED, value: "1"}
+                # Only DATABASE_URL. Not earthdata-token: VIIRS is not backfilled, and sippolusi-tools cannot read it.
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef: {name: database-url, key: latest}
+              resources:
+                limits: {cpu: "4", memory: 16Gi}
+              volumeMounts:
+                - {name: seed, mountPath: /bucket}
+                - {name: mlflow, mountPath: /mlflow-bucket}
+          volumes:
+            - name: seed
+              csi:
+                driver: gcsfuse.run.googleapis.com
+                readOnly: false
+                volumeAttributes: {bucketName: sippolusi-seed-87531247158}
+            - name: mlflow
+              csi:
+                driver: gcsfuse.run.googleapis.com
+                readOnly: false
+                volumeAttributes: {bucketName: sippolusi-mlflow-87531247158}

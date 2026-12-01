@@ -77,6 +77,7 @@ complete ones.
 | `DataWorkerResultsStale` | critical | last successful cycle > 2 h ago |
 | `DataWorkerMetricsMissing` | critical | no successful cycle pushed for 2 h |
 | `DataWorkerExecutionFailed` | warning | a failed Cloud Run Job execution in the last hour |
+| `ModelTrainingFailed` | warning | last scheduled NO2 training run failed (`model_training_last_run_status == 0`, job `model_training`); `insufficient_data` is not a failure, and there is deliberately no stale alert (the scheduler is paused during freezes) |
 | `DownscaleFallbackActive` | warning | a pollutant on the IDW fallback for 2 h |
 | `DownscaleCoverageLow` | warning | coverage < 90 % of road edges |
 | `CloudSqlDown` | critical | `database/up == 0` for 5 min |

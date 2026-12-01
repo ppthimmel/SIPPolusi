@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 
 from spatial_model.data.validation import verify_snapshot
-from spatial_model.configs import SUPPORTED_DATASETS
+from spatial_model.configs import SUPPORTED_DATASETS, is_supported_dataset
 
 FAMILIES = ("stgnn", "lightgbm", "xgboost")
 
@@ -52,7 +52,7 @@ def export_bundle(output, target, snapshot, metadata):
         raise ValueError("Unsupported model family")
     # Every training path records the snapshot's version; a missing or unknown one is an error, not a default.
     dataset = metadata.get("dataset")
-    if dataset not in SUPPORTED_DATASETS:
+    if not is_supported_dataset(dataset):
         raise ValueError(f"Bundle metadata needs a supported dataset version, got {dataset!r}")
     files = model_files(family)
     files += [name for name in ("metrics.json", "evaluation_metrics.csv", "idw_comparison.csv", "history.csv", "evaluation.json") if (output / name).is_file()]
@@ -81,7 +81,7 @@ def export_bundle(output, target, snapshot, metadata):
 def validate_bundle(directory, target=None):
     root = Path(directory).resolve()
     manifest = json.loads((root / "bundle.json").read_text())
-    if manifest["format_version"] != 1 or manifest["dataset"] not in SUPPORTED_DATASETS or manifest["unit"] != "ug/m3":
+    if manifest["format_version"] != 1 or not is_supported_dataset(manifest["dataset"]) or manifest["unit"] != "ug/m3":
         raise ValueError("Unsupported model bundle contract")
     if manifest["target"] not in ("pm25", "no2") or (target and manifest["target"] != target):
         raise ValueError("Model target mismatch")
