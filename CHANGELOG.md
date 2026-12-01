@@ -16,6 +16,15 @@ juga dicatat di sini, lalu snapshot diperbarui:
 
 Format: `- YYYY-MM-DD — <PR atau perintah>: <apa yang berubah dan alasannya>. Snapshot: diperbarui/tidak perlu.`
 
+- 2026-12-01 — PR #132: `scripts/gcp/deploy.sh cache_api` memakai `ROUTE_SOLVER_PROVIDER=weighted` (A* berbobot di
+  proses Cache API), bukan `morl`. Bawaan `solver/config.py` dan `src/backend/osm/.env.example` ikut menjadi `weighted`.
+  - Alasan: model rute bawaan kini weighted A*. Frontend meminta dua rute per pencarian (α = 0 dan α = 0,5; rute
+    α = 1 adalah rute pembanding), dan weighted A* deterministik serta tidak bergantung pada registry model.
+  - `morl` tetap tersedia lewat variabel yang sama (lihat `docs/devops/recovery-runbook.md`). `MLFLOW_TRACKING_URI`
+    tetap di-*set*, jadi kembali ke `morl` cukup mengubah satu nilai.
+  - Berlaku pada *deploy* sesudah PR digabung. Snapshot: diperbarui sesudah *deploy* itu
+    (`python3 scripts/gcp/config_snapshot.py --write docs/devops/freeze/config-snapshot.json`); sampai saat itu
+    snapshot masih mencatat `morl`, yang memang masih berjalan.
 - 2026-12-01, 10.26–10.31 UTC — `gcloud sql instances patch sippolusi-db --tier=db-g1-small` (langsung di GCP, atas
   keputusan pemilik): Cloud SQL dari `db-f1-micro` (CPU bersama, 0,6 GB) ke `db-g1-small` (CPU bersama, 1,7 GB).
   - Alasan: memori basis data terus 100 %. Pada 10.03–10.05 UTC heatmap yang di-*zoom out* melewati
