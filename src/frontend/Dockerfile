@@ -31,7 +31,10 @@ COPY default.conf.template /etc/nginx/templates/default.conf.template
 # Defaults for local compose; on Railway set
 # GATEWAY_UPSTREAM=http://${{gateway.RAILWAY_PRIVATE_DOMAIN}}:${{gateway.PORT}}.
 # Railway injects PORT for the public domain.
+# GATEWAY_PROXY_TOKEN: the gateway's token (Secret Manager gateway-proxy-token on GCP), so the gateway trusts the
+# browser address passed in X-Sippolusi-Client-IP. Empty: not sent, and the gateway keys on its X-Forwarded-For.
 ENV PORT=80 \
     GATEWAY_UPSTREAM=http://gateway:8080 \
+    GATEWAY_PROXY_TOKEN="" \
     NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
 EXPOSE 80
