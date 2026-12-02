@@ -344,12 +344,12 @@ Mean objective gap$^{\mathrm{a}}$ (\%) & -- & 0.53 & 0.04 & 0.04 & 0 \\
 \parbox{\columnwidth}{\scriptsize $^{\mathrm{a}}$At $\alpha=0.5$; the prior reached 198 of 200 destinations. Fixed: fixed-preference set. Cond.: preference-conditioned policy. Prior: regret prior. n/m: not measured in this run.}
 \end{table}
 
-No method achieved the exposure target. The median exposure reduction at $\alpha=0.5$ was 0.00\% for every method, including the exact optimum. The optimum saved at least 4\% on only 3 of 200 pairs, and its mean saving was 0.23\% at $\alpha=0.5$ and 0.38\% at $\alpha=0$. Fig.~\ref{fig:tradeoff}(a) shows how little trade-off the IDW fields contain. The target was thus unreachable on these fields by any routing method.
+No method achieved the exposure target. The median exposure reduction at $\alpha=0.5$ was 0.00\% for every method, including the exact optimum. The optimum saved at least 4\% on only 3 of 200 pairs, and its mean saving was 0.23\% at $\alpha=0.5$ and 0.38\% at $\alpha=0$. Fig.~\ref{fig:tradeoff}(a) and (c) show how little trade-off the IDW fields contain. The target was thus unreachable on these fields by any routing method.
 
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{figures/route_tradeoff.pdf}
-\caption{Mean paired change against the fastest route as the preference moves from $\alpha=1$ to $\alpha=0$, across 200 OD pairs and reached routes only. Lower and further left is better. Perturbed fields are synthetic and do not indicate real-world exposure savings.}
+\caption{Mean change against the fastest route for each preference $\alpha$ (200 OD pairs, reached routes only). Lower is better. The fixed-preference set has only five policies, so it changes in steps. Vertical scales differ. Perturbed fields are synthetic and do not show real-world savings.}
 \label{fig:tradeoff}
 \end{figure*}
 
