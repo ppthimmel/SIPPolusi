@@ -12,6 +12,8 @@ def pct(v, q):
     return s[lo] + (s[hi] - s[lo]) * (k - lo)
 gw = logs(f'resource.type="cloud_run_revision" AND resource.labels.service_name="gateway" AND jsonPayload.path="/v1/routes" '
           f'AND jsonPayload.method="POST" AND timestamp>="{START}" AND timestamp<="{END}"')
+if not gw:  # the gateway logged every test request: an empty read means the logs expired or are not readable
+    sys.exit("no gateway log lines for the test window (logs are kept 30 days); saved evidence left unchanged")
 rows = sorted(((e["timestamp"], int(e["jsonPayload"].get("status", 0)), float(e["jsonPayload"].get("duration_s", 0)))
                for e in gw))
 counted = [d * 1000 for _, s, d in rows if s not in (400, 422, 429)]
@@ -68,4 +70,6 @@ result = {
         "gateway_instances": metric("run.googleapis.com/container/instance_count", extra=cr % "gateway", reducer="REDUCE_SUM"),
     },
 }
+if not any(result["metrics_per_minute"].values()):
+    sys.exit("no Cloud Monitoring data for the test window (metrics are kept 6 weeks); saved evidence left unchanged")
 json.dump(result, open(sys.argv[1], "w"), indent=1); print(json.dumps(result["gateway"]), result["cache_api_warnings"], len(result["cloudsql_errors"]))

@@ -81,6 +81,9 @@ def run_k6(out_dir: pathlib.Path, phase: str, rate: float, seconds: int, offset:
            "-e", f"CLIENT_OFFSET={offset}"]
     if os.environ.get("PROXY_TOKEN"):
         env += ["-e", "PROXY_TOKEN"]  # value taken from this process's environment by docker, never on a command line
+    # Pair order (route_load.js): k6 runs in Docker and only sees what is passed with -e.
+    pair_order, pair_seed = os.environ.get("PAIR_ORDER", "shuffled"), os.environ.get("PAIR_SEED", "111")
+    env += ["-e", f"PAIR_ORDER={pair_order}", "-e", f"PAIR_SEED={pair_seed}"]
     cmd = ["docker", "run", "--rm", "-i", "-v", f"{HERE}:/scripts:ro", "-w", "/scripts", *env, K6_IMAGE,
            "run", "--quiet", "--no-color", "--log-format=raw", "route_load.js"]
     started = utc()
@@ -95,7 +98,8 @@ def run_k6(out_dir: pathlib.Path, phase: str, rate: float, seconds: int, offset:
     summary = next((json.loads(l)["summary"] for l in output if l.startswith('{"summary":')), {})
     meta = {"phase": phase, "rate": rate, "seconds": seconds, "start": started.isoformat(), "end": utc().isoformat(),
             "k6_exit": proc.returncode, "requests": len(lines), "planned": max(1, round(rate * 60)) * seconds // 60,
-            "dropped_iterations": summary.get("dropped_iterations")}
+            "dropped_iterations": summary.get("dropped_iterations"),
+            "pair_order": pair_order, "pair_seed": int(pair_seed) if pair_order == "shuffled" else None}
     if meta["dropped_iterations"]:
         print(f"  k6 dropped {meta['dropped_iterations']} of {meta['planned']} planned requests", flush=True)
     (out_dir / f"{phase}.meta.json").write_text(json.dumps(meta, indent=1) + "\n")
@@ -239,18 +243,32 @@ def cloud_metrics(start: str, end: str) -> dict:
     return out
 
 
+def is_empty(value: dict) -> bool:
+    """A server-side read that returned nothing: no gateway log line, or not one metric value. For a phase that sent
+    requests this means the data is gone (logs expire after 30 days) or not readable, never that nothing happened."""
+    if "unavailable" in value:
+        return True
+    if "log_lines" in value:
+        return not value["log_lines"]
+    return all(v is None or isinstance(v, str) for v in value.values())
+
+
 def server_side(name: str, read, previous: dict, phase: str):
-    """A server-side read for the report; when it fails, the value saved in the previous report.json is kept (logs
-    expire after 30 days, gcloud may not be logged in), and nothing is replaced by an empty result."""
+    """A server-side read for the report. When it fails or comes back empty, the value saved in the previous
+    report.json is kept, so saved results are never replaced by an error or an empty read."""
+    kept = previous.get(phase, {}).get(name)
     try:
-        return read()
+        value = read()
+        problem = "empty result (logs expired, or no data yet?)" if is_empty(value) else None
     except Exception as exc:
-        kept = previous.get(phase, {}).get(name)
-        if kept is not None:
-            print(f"  {phase} {name}: {exc}; keeping the value saved in report.json", file=sys.stderr)
-            return kept
-        print(f"  {phase} {name}: {exc}", file=sys.stderr)
-        return {"unavailable": str(exc)}
+        value, problem = {"unavailable": str(exc)}, str(exc)
+    if problem is None:
+        return value
+    if kept is not None and not is_empty(kept):
+        print(f"  {phase} {name}: {problem}; keeping the value saved in report.json", file=sys.stderr)
+        return kept
+    print(f"  {phase} {name}: {problem}", file=sys.stderr)
+    return {"unavailable": problem}  # shown as n/a, never as a measured 0
 
 
 def report(out_dir: pathlib.Path) -> dict:

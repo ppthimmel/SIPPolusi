@@ -38,6 +38,8 @@ for e in run429:
 cut = next(m for m in metas if m["phase"] == "cut-peak-3")
 gw = logs(f'resource.type="cloud_run_revision" AND resource.labels.service_name="gateway" AND jsonPayload.path="/v1/routes" '
           f'AND timestamp>="{cut["start"][:19]}Z" AND timestamp<="2026-12-02T03:50:00Z"')
+if not gw:  # the gateway logged every test request: an empty read means the logs expired or are not readable
+    sys.exit("no gateway log lines for the test window (logs are kept 30 days); saved evidence left unchanged")
 cut_status = collections.Counter(int(e["jsonPayload"].get("status", 0)) for e in gw)
 cut_durations = [float(e["jsonPayload"].get("duration_s", 0)) for e in gw]
 # Cache API: memory loads, fallback refusals, database errors.
@@ -85,6 +87,8 @@ result = {
         "cloudsql_backends": metric("cloudsql.googleapis.com/database/postgresql/num_backends", reducer="REDUCE_SUM"),
     },
 }
+if not any(result["metrics_per_minute"].values()):
+    sys.exit("no Cloud Monitoring data for the test window (metrics are kept 6 weeks); saved evidence left unchanged")
 (out_dir / "server-evidence.json").write_text(json.dumps(result, indent=1) + "\n")
 print(json.dumps({k: result[k] for k in ("cloud_run_429", "cut_peak_3_at_gateway")}, indent=1))
 for x in result["cache_api_log"][:12]: print(x)
