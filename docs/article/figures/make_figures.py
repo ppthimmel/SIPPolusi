@@ -44,6 +44,7 @@ plt.rcParams.update({
     "axes.linewidth": 0.6,
 })
 
+
 def route_curves(rows, method):
     """Mean paired % change of (time, exposure) against the fastest route, per preference."""
     groups = defaultdict(list)
@@ -66,33 +67,38 @@ def route_tradeoff():
         ("scalarized", "Preference-conditioned policy", DEPLOYED, "o", "-"),
         ("fixed_preference_set", "Fixed-preference set", ORANGE, "D", "-"),
     ]
-    fig, axes = plt.subplots(1, 2, figsize=(7.16, 2.55))
-    for ax, fields, title in zip(axes, ("real", "perturbed"),
-                                 ("(a) IDW exposure fields", "(b) Synthetically perturbed fields (stress test)")):
+    # One column per kind of field, one row per measure; every panel is drawn against the preference alpha.
+    columns = [("real", "IDW fields"), ("perturbed", "perturbed fields (stress test)")]
+    measures = [(1, "Exposure change", "Exposure change (%)"),
+                (0, "Added travel time", "Added time (%)")]
+    fig, axes = plt.subplots(2, 2, figsize=(7.16, 3.0), sharex=True)
+    for col, (fields, field_name) in enumerate(columns):
         rows = [r for r in records if r["stratum"] == "trained-range" and r["fields"] == fields]
-        ax.axhline(0, color=GRID, lw=0.7, zorder=1)
-        ax.axvline(0, color=GRID, lw=0.7, zorder=1)
-        for method, label, color, marker, style in series:
-            alphas, curve = route_curves(rows, method)
-            ax.plot(curve[:, 0], curve[:, 1], color=color, ls=style, lw=1.3, marker=marker, ms=3.4,
-                    mec="white", mew=0.4, label=label, zorder=3)
-            if method == "fixed_preference_set":
-                for alpha, offset in ((0.0, (5, 5)), (1.0, (5, 5))):
-                    point = curve[alphas.index(alpha)]
-                    ax.annotate(f"$\\alpha$={alpha:g}", point, xytext=offset, textcoords="offset points",
-                                fontsize=7, color=MUTED)
-        ax.margins(y=0.14)
-        ax.set_title(title, loc="left", color=INK)
-        ax.set_xlabel("Mean added travel time vs. fastest route (%)")
-        ax.set_ylabel("Mean exposure change vs. fastest (%)")
-        ax.grid(color=GRID, lw=0.4)
-        ax.set_axisbelow(True)
-        ax.tick_params(length=2, width=0.5, colors=MUTED)
-        for side in ("top", "right"):
-            ax.spines[side].set_visible(False)
-    handles, labels = axes[0].get_legend_handles_labels()
+        curves = {method: route_curves(rows, method) for method, *_ in series}
+        for row, (index, measure, ylabel) in enumerate(measures):
+            ax = axes[row, col]
+            ax.axhline(0, color=MUTED, lw=0.6, zorder=1)
+            for method, label, color, marker, style in series:
+                alphas, curve = curves[method]
+                ax.plot(alphas, curve[:, index], color=color, ls=style, lw=1.3, marker=marker, ms=3.4,
+                        mec="white", mew=0.4, label=label, zorder=3)
+            ax.margins(x=0.03, y=0.12)
+            ax.set_xticks(np.linspace(0, 1, 6))
+            ax.yaxis.set_major_locator(plt.MaxNLocator(5))
+            ax.set_title(f"({'abcd'[2 * row + col]}) {measure}, {field_name}", loc="left", color=INK)
+            if col == 0:
+                ax.set_ylabel(ylabel)
+            if row == 1:
+                ax.set_xlabel(r"Preference $\alpha$ (0 = cleanest, 1 = fastest)")
+            ax.grid(color=GRID, lw=0.4)
+            ax.set_axisbelow(True)
+            ax.tick_params(length=2, width=0.5, colors=MUTED)
+            for side in ("top", "right"):
+                ax.spines[side].set_visible(False)
+    fig.align_ylabels(axes[:, 0])
+    handles, labels = axes[0, 0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="lower center", ncol=4, frameon=False, handlelength=2.4, columnspacing=1.4)
-    fig.tight_layout(rect=(0, 0.075, 1, 1), w_pad=1.5, pad=0.3)
+    fig.tight_layout(rect=(0, 0.065, 1, 1), w_pad=1.5, h_pad=0.9, pad=0.3)
     fig.savefig(HERE / "route_tradeoff.pdf")
     plt.close(fig)
 
