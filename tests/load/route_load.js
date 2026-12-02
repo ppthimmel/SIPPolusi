@@ -37,6 +37,10 @@ export const options = {
       rate: Math.max(1, Math.round(RATE * 60)),
       timeUnit: "1m",
       duration: __ENV.DURATION || "1m",
+      // Requests still running when the step ends get up to this long to finish. Longer than the 70 s request
+      // timeout, so no request is cut off and logged as a transport error (k6's default of 30 s cut 11 slow but
+      // successful routes of peak-3 on 2 December 2026 and counted them as timeouts).
+      gracefulStop: "75s",
       // Enough VUs that requests are never held back waiting for a free VU: rate x the 70 s timeout, capped.
       preAllocatedVUs: Math.min(Math.ceil(RATE * 20), 600),
       maxVUs: Math.min(Math.ceil(RATE * 70), 1500),

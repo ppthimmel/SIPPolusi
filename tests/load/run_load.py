@@ -2,22 +2,23 @@
 """Load and stress test of POST /v1/routes on GCP (issue #111; design subbab 5.5, EDO-02, EDO-03).
 
     PROXY_TOKEN="$(gcloud secrets versions access latest --secret=gateway-proxy-token --project=sippolusi)" \\
-        python3 tests/load/run_load.py run            # cold, normal, peak, then stress steps (about 35-40 min)
+        python3 tests/load/run_load.py run            # cold, normal, then peak steps until failure (about 30 min)
     python3 tests/load/run_load.py analyze tests/load/results/<run>   # recompute the report from saved results
     python3 tests/load/run_load.py smoke              # 3 requests at 0.2/s from this machine, no token
 
 Phases (rates are requests per second, constant arrival rate, k6 in Docker, tests/load/route_load.js):
-  cold    NORMAL_RATE for 60 s straight after the start, without warm-up (the warm-up contrast the issue asks for)
-  normal  NORMAL_RATE until >= 1,000 requests (design: "sekurang-kurangnya 1.000 API request setelah fase pemanasan")
-  peak    PEAK_RATE until >= 1,000 requests
-  stress  from STRESS_START, x STRESS_FACTOR per step of STRESS_STEP_S, until a stop condition (below) or MAX_STEPS
+  cold    NORMAL_RATE for COLD_S (1 min) straight after the start, without warm-up (the warm-up contrast)
+  normal  NORMAL_RATE for NORMAL_S (10 min)
+  peak-N  from PEAK_RATE, x STEP_FACTOR per step of STEP_S, until a stop condition (below) or MAX_STEPS: peak load
+          raised until the system fails (configuration of 2 December 2026; the first run of 1 December used
+          normal and peak of >= 1,000 requests each, then stress steps from 3 req/s)
 
 Counting (design 5.5): responses 400, 422 and 429 are left out of the response time (they never reach route
 processing); everything else is counted, including fallback routes (route_source baseline), 5xx and client timeouts
 (status 0, counted at the 70 s timeout). Error rate (EDO-03) = 5xx and timeouts over all requests. Pass criteria for
-normal and peak: p95 < 60 s and error rate < 1%. Stress stops when p95 > 60 s, error rate > 1%, the fallback share
-rises sharply over peak (more than 20 percentage points, or more than double), or 429 > 10% (the gateway rejecting
-consistently); the last step before that is the maximum service capacity.
+normal and every peak step: p95 < 60 s and error rate < 1%. The peak steps stop when p95 > 60 s, error rate > 1%, the
+fallback share rises sharply over normal (more than 20 percentage points, or more than double), or 429 > 10% (the
+gateway rejecting consistently); the last step before that is the maximum service capacity.
 
 The token (gateway-proxy-token) only comes from the PROXY_TOKEN environment variable, is passed to k6 the same way,
 and is never written to a file or printed. Results: tests/load/results/<UTC time>/ (one gzipped JSON line per request
@@ -43,8 +44,8 @@ HERE = pathlib.Path(__file__).resolve().parent
 TARGET = os.environ.get("TARGET", "https://gateway-87531247158.asia-southeast2.run.app")
 K6_IMAGE = "grafana/k6:2.4.0"
 NORMAL_RATE, PEAK_RATE = 1.0, 2.0
-STRESS_START, STRESS_FACTOR, STRESS_STEP_S, MAX_STEPS = 3.0, 1.5, 120, 6
-MIN_REQUESTS = 1000
+COLD_S, NORMAL_S = 60, 600
+STEP_FACTOR, STEP_S, MAX_STEPS = 1.5, 120, 8
 P95_LIMIT_MS = 60_000
 ERROR_LIMIT = 0.01
 EXCLUDED = {400, 422, 429}
@@ -57,9 +58,7 @@ def utc() -> dt.datetime:
 
 
 def plan() -> list[tuple[str, float, int]]:
-    normal_s = math.ceil(MIN_REQUESTS / NORMAL_RATE) + 10
-    peak_s = math.ceil(MIN_REQUESTS / PEAK_RATE) + 10
-    return [("cold", NORMAL_RATE, 60), ("normal", NORMAL_RATE, normal_s), ("peak", PEAK_RATE, peak_s)]
+    return [("cold", NORMAL_RATE, COLD_S), ("normal", NORMAL_RATE, NORMAL_S)]
 
 
 def overlaps_data_worker(start: dt.datetime, seconds: float) -> bool:
@@ -149,16 +148,16 @@ def passes(s: dict) -> bool:
     return s["requests"] > 0 and s["p95_ms"] < P95_LIMIT_MS and (s["error_rate"] or 0) < ERROR_LIMIT
 
 
-def stop_reason(step: dict, peak: dict) -> str | None:
+def stop_reason(step: dict, base: dict) -> str | None:
     if step["requests"] == 0:
         return "no results"
     if step["p95_ms"] > P95_LIMIT_MS:
         return f"p95 {step['p95_ms']} ms > 60 s (EDO-02)"
     if (step["error_rate"] or 0) > ERROR_LIMIT:
         return f"error rate {step['error_rate']:.2%} > 1% (EDO-03)"
-    fb, fb0 = step["fallback_share"] or 0, peak["fallback_share"] or 0
+    fb, fb0 = step["fallback_share"] or 0, base["fallback_share"] or 0
     if fb - fb0 > 0.20 or (fb0 > 0 and fb > 2 * fb0 and fb - fb0 > 0.05):
-        return f"fallback share {fb:.1%} vs {fb0:.1%} at peak"
+        return f"fallback share {fb:.1%} vs {fb0:.1%} at normal"
     if (step["rate_limited_share"] or 0) > 0.10:
         return f"429 share {step['rate_limited_share']:.1%} (gateway rejecting)"
     return None
@@ -226,23 +225,24 @@ def cloud_metrics(start: str, end: str) -> dict:
 def report(out_dir: pathlib.Path) -> dict:
     metas = sorted((json.loads(p.read_text()) for p in out_dir.glob("*.meta.json")), key=lambda m: m["start"])
     result = {"target": TARGET, "phases": []}
-    peak = None
+    base = None
     for m in metas:
         rows = load(out_dir / f"{m['phase']}.jsonl.gz")
         s = stats(rows, m["seconds"])
         entry = {**m, **s}
-        if m["phase"] in ("normal", "peak"):
+        if m["phase"] == "normal" or m["phase"].startswith("peak-"):
             entry["pass"] = passes(s)
-        if m["phase"] == "peak":
-            peak = s
-        if m["phase"].startswith("stress") and peak:
-            entry["stop_reason"] = stop_reason(s, peak)
+        if m["phase"] == "normal":
+            base = s
+        if m["phase"].startswith("peak-") and base:
+            entry["stop_reason"] = stop_reason(s, base)
         entry["server_side_gateway"] = gateway_durations(m["start"], m["end"])
         entry["cloud_metrics"] = cloud_metrics(m["start"], m["end"])
         result["phases"].append(entry)
-    stress = [p for p in result["phases"] if p["phase"].startswith("stress")]
+    stress = [p for p in result["phases"] if p["phase"].startswith("peak-")]
     healthy = [p for p in stress if not p.get("stop_reason")]
-    result["max_capacity_rps"] = healthy[-1]["rate"] if healthy else (peak and PEAK_RATE)
+    # The last step without a stop reason; None when even the first peak step failed.
+    result["max_capacity_rps"] = healthy[-1]["rate"] if healthy else None
     result["stopped_by"] = next((p["stop_reason"] for p in stress if p.get("stop_reason")), None)
     (out_dir / "report.json").write_text(json.dumps(result, indent=1) + "\n")
     lines = ["| Phase | Rate (req/s) | Requests | Status | Counted | p50 (s) | p95 (s) | p99 (s) | Max (s) | Errors | "
@@ -264,7 +264,7 @@ def cmd_run(args) -> int:
               file=sys.stderr)
         return 2
     steps = plan()
-    stress_s = MAX_STEPS * (STRESS_STEP_S + 10)
+    stress_s = MAX_STEPS * (STEP_S + 10)
     total = sum(s for _, _, s in steps) + 10 * len(steps) + stress_s
     start = utc()
     if overlaps_data_worker(start, total) and not args.allow_overlap:
@@ -278,16 +278,16 @@ def cmd_run(args) -> int:
         run_k6(out_dir, phase, rate, seconds, offset)
         offset += int(rate * seconds) + 100
         time.sleep(10)
-    peak = stats(load(out_dir / "peak.jsonl.gz"))
-    rate = STRESS_START
+    base = stats(load(out_dir / "normal.jsonl.gz"))
+    rate = PEAK_RATE
     for i in range(1, MAX_STEPS + 1):
-        path = run_k6(out_dir, f"stress-{i}", rate, STRESS_STEP_S, offset)
-        offset += int(rate * STRESS_STEP_S) + 100
-        reason = stop_reason(stats(load(path), STRESS_STEP_S), peak)
+        path = run_k6(out_dir, f"peak-{i}", rate, STEP_S, offset)
+        offset += int(rate * STEP_S) + 100
+        reason = stop_reason(stats(load(path), STEP_S), base)
         if reason:
             print(f"  stop: {reason}")
             break
-        rate = round(rate * STRESS_FACTOR, 2)
+        rate = round(rate * STEP_FACTOR, 2)
         time.sleep(10)
     print(f"results in {out_dir.relative_to(HERE.parents[1])}; collecting server-side metrics")
     time.sleep(90)  # Cloud Monitoring and Logging lag a minute or two

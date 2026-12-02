@@ -1,0 +1,469 @@
+{
+ "target": "https://gateway-87531247158.asia-southeast2.run.app",
+ "phases": [
+  {
+   "phase": "cold",
+   "rate": 1.0,
+   "seconds": 60,
+   "start": "2026-12-02T03:30:13.404261+00:00",
+   "end": "2026-12-02T03:31:15.769285+00:00",
+   "k6_exit": 0,
+   "requests": 61,
+   "achieved_rps": 1.02,
+   "status": {
+    "200": 59,
+    "422": 2
+   },
+   "error_codes": {
+    "no_route_found": 2
+   },
+   "fallback_reasons": {},
+   "solvers": {
+    "weighted:weighted-astar-1": 59
+   },
+   "counted_for_latency": 59,
+   "excluded_400_422_429": 2,
+   "p50_ms": 184,
+   "p95_ms": 4787,
+   "p99_ms": 6317,
+   "max_ms": 6950,
+   "mean_ms": 930,
+   "error_rate": 0.0,
+   "fallback_share": 0.0,
+   "rate_limited_share": 0.0,
+   "server_side_gateway": {
+    "log_lines": 61,
+    "status": {
+     "200": 59,
+     "422": 2
+    },
+    "p50_ms": 118,
+    "p95_ms": 4729,
+    "max_ms": 6851
+   },
+   "cloud_metrics": {
+    "cache_api_cpu_p99": 0.21,
+    "cache_api_instances_max": 1.0,
+    "gateway_instances_max": 1.0,
+    "cloudsql_cpu_max": 0.229,
+    "cloudsql_memory_max": 0.514,
+    "cloudsql_backends_max": 13.0
+   }
+  },
+  {
+   "phase": "normal",
+   "rate": 1.0,
+   "seconds": 600,
+   "start": "2026-12-02T03:31:25.775092+00:00",
+   "end": "2026-12-02T03:41:26.916088+00:00",
+   "k6_exit": 0,
+   "requests": 601,
+   "achieved_rps": 1.0,
+   "status": {
+    "200": 583,
+    "422": 18
+   },
+   "error_codes": {
+    "no_route_found": 18
+   },
+   "fallback_reasons": {},
+   "solvers": {
+    "weighted:weighted-astar-1": 583
+   },
+   "counted_for_latency": 583,
+   "excluded_400_422_429": 18,
+   "p50_ms": 155,
+   "p95_ms": 1436,
+   "p99_ms": 2337,
+   "max_ms": 2632,
+   "mean_ms": 342,
+   "error_rate": 0.0,
+   "fallback_share": 0.0,
+   "rate_limited_share": 0.0,
+   "pass": true,
+   "server_side_gateway": {
+    "log_lines": 601,
+    "status": {
+     "200": 583,
+     "422": 18
+    },
+    "p50_ms": 93,
+    "p95_ms": 1343,
+    "max_ms": 2574
+   },
+   "cloud_metrics": {
+    "cache_api_cpu_p99": 0.3,
+    "cache_api_instances_max": 1.0,
+    "gateway_instances_max": 1.0,
+    "cloudsql_cpu_max": 0.229,
+    "cloudsql_memory_max": 0.514,
+    "cloudsql_backends_max": 13.0
+   }
+  },
+  {
+   "phase": "peak-1",
+   "rate": 2.0,
+   "seconds": 120,
+   "start": "2026-12-02T03:41:36.925139+00:00",
+   "end": "2026-12-02T03:43:51.166665+00:00",
+   "k6_exit": 0,
+   "requests": 240,
+   "achieved_rps": 2.0,
+   "status": {
+    "200": 233,
+    "422": 7
+   },
+   "error_codes": {
+    "no_route_found": 7
+   },
+   "fallback_reasons": {},
+   "solvers": {
+    "weighted:weighted-astar-1": 233
+   },
+   "counted_for_latency": 233,
+   "excluded_400_422_429": 7,
+   "p50_ms": 156,
+   "p95_ms": 15639,
+   "p99_ms": 18855,
+   "max_ms": 22417,
+   "mean_ms": 2147,
+   "error_rate": 0.0,
+   "fallback_share": 0.0,
+   "rate_limited_share": 0.0,
+   "pass": true,
+   "stop_reason": null,
+   "server_side_gateway": {
+    "log_lines": 240,
+    "status": {
+     "200": 233,
+     "422": 7
+    },
+    "p50_ms": 93,
+    "p95_ms": 15584,
+    "max_ms": 22362
+   },
+   "cloud_metrics": {
+    "cache_api_cpu_p99": 0.14,
+    "cache_api_instances_max": 1.0,
+    "gateway_instances_max": 1.0,
+    "cloudsql_cpu_max": 0.111,
+    "cloudsql_memory_max": 0.495,
+    "cloudsql_backends_max": 4.0
+   }
+  },
+  {
+   "phase": "peak-2",
+   "rate": 3.0,
+   "seconds": 120,
+   "start": "2026-12-02T03:44:01.169203+00:00",
+   "end": "2026-12-02T03:46:01.922982+00:00",
+   "k6_exit": 0,
+   "requests": 341,
+   "achieved_rps": 2.84,
+   "status": {
+    "200": 331,
+    "422": 10
+   },
+   "error_codes": {
+    "no_route_found": 10
+   },
+   "fallback_reasons": {},
+   "solvers": {
+    "weighted:weighted-astar-1": 331
+   },
+   "counted_for_latency": 331,
+   "excluded_400_422_429": 10,
+   "p50_ms": 200,
+   "p95_ms": 29067,
+   "p99_ms": 32594,
+   "max_ms": 33613,
+   "mean_ms": 6404,
+   "error_rate": 0.0,
+   "fallback_share": 0.0,
+   "rate_limited_share": 0.0,
+   "pass": true,
+   "stop_reason": null,
+   "server_side_gateway": {
+    "log_lines": 339,
+    "status": {
+     "200": 329,
+     "422": 10
+    },
+    "p50_ms": 129,
+    "p95_ms": 29033,
+    "max_ms": 33552
+   },
+   "cloud_metrics": {
+    "cache_api_cpu_p99": 0.28,
+    "cache_api_instances_max": 1.0,
+    "gateway_instances_max": 1.0,
+    "cloudsql_cpu_max": 0.106,
+    "cloudsql_memory_max": 0.508,
+    "cloudsql_backends_max": 11.0
+   }
+  },
+  {
+   "phase": "cut-peak-3",
+   "rate": 4.5,
+   "seconds": 120,
+   "start": "2026-12-02T03:46:11.927238+00:00",
+   "end": "2026-12-02T03:48:42.938679+00:00",
+   "k6_exit": 0,
+   "requests": 480,
+   "achieved_rps": 4.0,
+   "status": {
+    "0": 11,
+    "200": 455,
+    "422": 14
+   },
+   "error_codes": {
+    "no_route_found": 14,
+    "transport:1050": 11
+   },
+   "fallback_reasons": {},
+   "solvers": {
+    "weighted:weighted-astar-1": 455
+   },
+   "counted_for_latency": 466,
+   "excluded_400_422_429": 14,
+   "p50_ms": 502,
+   "p95_ms": 34903,
+   "p99_ms": 70000,
+   "max_ms": 70000,
+   "mean_ms": 10669,
+   "error_rate": 0.0229,
+   "fallback_share": 0.0,
+   "rate_limited_share": 0.0,
+   "server_side_gateway": {
+    "log_lines": 474,
+    "status": {
+     "200": 460,
+     "422": 14
+    },
+    "p50_ms": 422,
+    "p95_ms": 34035,
+    "max_ms": 37775
+   },
+   "cloud_metrics": {
+    "cache_api_cpu_p99": 0.37,
+    "cache_api_instances_max": 1.0,
+    "gateway_instances_max": 1.0,
+    "cloudsql_cpu_max": 0.116,
+    "cloudsql_memory_max": 0.516,
+    "cloudsql_backends_max": 12.0
+   }
+  },
+  {
+   "phase": "peak-3",
+   "rate": 4.5,
+   "seconds": 120,
+   "start": "2026-12-02T03:54:14.248345+00:00",
+   "end": "2026-12-02T03:56:47.481121+00:00",
+   "k6_exit": 0,
+   "requests": 503,
+   "achieved_rps": 4.19,
+   "status": {
+    "200": 489,
+    "422": 14
+   },
+   "error_codes": {
+    "no_route_found": 14
+   },
+   "fallback_reasons": {},
+   "solvers": {
+    "weighted:weighted-astar-1": 489
+   },
+   "counted_for_latency": 489,
+   "excluded_400_422_429": 14,
+   "p50_ms": 2077,
+   "p95_ms": 35292,
+   "p99_ms": 36828,
+   "max_ms": 38818,
+   "mean_ms": 11219,
+   "error_rate": 0.0,
+   "fallback_share": 0.0,
+   "rate_limited_share": 0.0,
+   "pass": true,
+   "stop_reason": null,
+   "server_side_gateway": {
+    "log_lines": 501,
+    "status": {
+     "200": 487,
+     "422": 14
+    },
+    "p50_ms": 2022,
+    "p95_ms": 35220,
+    "max_ms": 38654
+   },
+   "cloud_metrics": {
+    "cache_api_cpu_p99": 0.37,
+    "cache_api_instances_max": 1.0,
+    "gateway_instances_max": 2.0,
+    "cloudsql_cpu_max": 0.102,
+    "cloudsql_memory_max": 0.511,
+    "cloudsql_backends_max": 12.0
+   }
+  },
+  {
+   "phase": "peak-4",
+   "rate": 6.75,
+   "seconds": 120,
+   "start": "2026-12-02T03:56:57.493945+00:00",
+   "end": "2026-12-02T03:59:18.699214+00:00",
+   "k6_exit": 0,
+   "requests": 754,
+   "achieved_rps": 6.28,
+   "status": {
+    "200": 726,
+    "422": 20,
+    "429": 8
+   },
+   "error_codes": {
+    "no_route_found": 20,
+    "unparsable": 8
+   },
+   "fallback_reasons": {},
+   "solvers": {
+    "weighted:weighted-astar-1": 726
+   },
+   "counted_for_latency": 726,
+   "excluded_400_422_429": 28,
+   "p50_ms": 17556,
+   "p95_ms": 38618,
+   "p99_ms": 40080,
+   "max_ms": 41141,
+   "mean_ms": 16532,
+   "error_rate": 0.0,
+   "fallback_share": 0.0,
+   "rate_limited_share": 0.0106,
+   "pass": true,
+   "stop_reason": null,
+   "server_side_gateway": {
+    "log_lines": 744,
+    "status": {
+     "200": 724,
+     "422": 20
+    },
+    "p50_ms": 16871,
+    "p95_ms": 38547,
+    "max_ms": 40788
+   },
+   "cloud_metrics": {
+    "cache_api_cpu_p99": 0.51,
+    "cache_api_instances_max": 2.0,
+    "gateway_instances_max": 2.0,
+    "cloudsql_cpu_max": 0.295,
+    "cloudsql_memory_max": 0.536,
+    "cloudsql_backends_max": 22.0
+   }
+  },
+  {
+   "phase": "peak-5",
+   "rate": 10.12,
+   "seconds": 120,
+   "start": "2026-12-02T03:59:28.704933+00:00",
+   "end": "2026-12-02T04:01:53.833872+00:00",
+   "k6_exit": 0,
+   "requests": 1172,
+   "achieved_rps": 9.77,
+   "status": {
+    "200": 1091,
+    "422": 35,
+    "429": 46
+   },
+   "error_codes": {
+    "unparsable": 46,
+    "no_route_found": 35
+   },
+   "fallback_reasons": {},
+   "solvers": {
+    "weighted:weighted-astar-1": 1091
+   },
+   "counted_for_latency": 1091,
+   "excluded_400_422_429": 81,
+   "p50_ms": 17985,
+   "p95_ms": 34845,
+   "p99_ms": 38402,
+   "max_ms": 40788,
+   "mean_ms": 18251,
+   "error_rate": 0.0,
+   "fallback_share": 0.0,
+   "rate_limited_share": 0.0392,
+   "pass": true,
+   "stop_reason": null,
+   "server_side_gateway": {
+    "log_lines": 1126,
+    "status": {
+     "200": 1091,
+     "422": 35
+    },
+    "p50_ms": 16277,
+    "p95_ms": 30436,
+    "max_ms": 35062
+   },
+   "cloud_metrics": {
+    "cache_api_cpu_p99": 0.51,
+    "cache_api_instances_max": 2.0,
+    "gateway_instances_max": 2.0,
+    "cloudsql_cpu_max": 0.295,
+    "cloudsql_memory_max": 0.546,
+    "cloudsql_backends_max": 22.0
+   }
+  },
+  {
+   "phase": "peak-6",
+   "rate": 15.18,
+   "seconds": 120,
+   "start": "2026-12-02T04:02:03.849364+00:00",
+   "end": "2026-12-02T04:04:28.220407+00:00",
+   "k6_exit": 0,
+   "requests": 1814,
+   "achieved_rps": 15.12,
+   "status": {
+    "200": 1148,
+    "422": 32,
+    "429": 634
+   },
+   "error_codes": {
+    "unparsable": 634,
+    "no_route_found": 32
+   },
+   "fallback_reasons": {},
+   "solvers": {
+    "weighted:weighted-astar-1": 1148
+   },
+   "counted_for_latency": 1148,
+   "excluded_400_422_429": 666,
+   "p50_ms": 19743,
+   "p95_ms": 36910,
+   "p99_ms": 38690,
+   "max_ms": 39613,
+   "mean_ms": 18994,
+   "error_rate": 0.0,
+   "fallback_share": 0.0,
+   "rate_limited_share": 0.3495,
+   "pass": true,
+   "stop_reason": "429 share 34.9% (gateway rejecting)",
+   "server_side_gateway": {
+    "log_lines": 1180,
+    "status": {
+     "200": 1148,
+     "422": 32
+    },
+    "p50_ms": 18147,
+    "p95_ms": 30465,
+    "max_ms": 32612
+   },
+   "cloud_metrics": {
+    "cache_api_cpu_p99": 0.52,
+    "cache_api_instances_max": 2.0,
+    "gateway_instances_max": 2.0,
+    "cloudsql_cpu_max": 0.115,
+    "cloudsql_memory_max": 0.55,
+    "cloudsql_backends_max": 22.0
+   }
+  }
+ ],
+ "max_capacity_rps": 10.12,
+ "stopped_by": "429 share 34.9% (gateway rejecting)"
+}

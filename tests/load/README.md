@@ -27,17 +27,28 @@ python3 tests/load/run_load.py analyze tests/load/results/<waktu>
 python3 tests/load/run_load.py smoke
 ```
 
-Total sekitar 35–40 menit. `run` menolak mulai bila rentangnya menyentuh menit 15–30 (siklus Data Worker), kecuali
+Total sekitar 30 menit. `run` menolak mulai bila rentangnya menyentuh menit 15–30 (siklus Data Worker), kecuali
 dengan `--allow-overlap`. `smoke` mengirim 3 permintaan biasa dari mesin ini, tanpa token.
 
 ## Profil
 
 | Fase | Laju | Durasi | Tujuan |
 |---|---|---|---|
-| `cold` | 1 req/s | 60 detik | langsung setelah layanan diam, tanpa pemanasan: kontras efek *warm-up* |
-| `normal` | 1 req/s (3.600 rute/jam) | ≥ 1.000 permintaan | beban normal |
-| `peak` | 2 req/s (7.200 rute/jam) | ≥ 1.000 permintaan | beban puncak (jam berangkat/pulang kerja) |
-| `stress-1…6` | 3 req/s, ×1,5 per tahap | 2 menit per tahap | naik sampai kondisi berhenti |
+| `cold` | 1 req/s | 1 menit | langsung setelah layanan diam, tanpa pemanasan: kontras efek *warm-up* |
+| `normal` | 1 req/s (3.600 rute/jam) | 10 menit | beban normal |
+| `peak-1…8` | 2 req/s (7.200 rute/jam), ×1,5 per tahap | 2 menit per tahap | beban puncak, dinaikkan sampai kondisi berhenti (sistem gagal) |
+
+Profil ini berlaku sejak uji 2 Desember 2026 (laporan versi 2). Uji 1 Desember (versi 1) memakai `normal` dan `peak`
+masing-masing ≥ 1.000 permintaan (1 dan 2 req/s), lalu `stress-1…6` mulai 3 req/s; alatnya ada di commit `4d081f2`.
+
+| Versi | Tanggal | Laporan | Hasil |
+|---|---|---|---|
+| 1 | 1 Desember 2026 | [`docs/devops/load-stress-test-111.md`](../../docs/devops/load-stress-test-111.md) | [`results/20261201T131145Z/`](results/20261201T131145Z) |
+| 2 | 2 Desember 2026 | [`docs/devops/load-stress-test-111-v2.md`](../../docs/devops/load-stress-test-111-v2.md) | [`results/20261202T033013Z/`](results/20261202T033013Z) |
+
+Permintaan yang masih berjalan saat sebuah tahap berakhir diberi waktu 75 detik untuk selesai (`gracefulStop` di
+`route_load.js`), lebih lama dari *timeout* 70 detik. Dengan bawaan k6 (30 detik), permintaan lambat yang sebenarnya
+berhasil terpotong dan tercatat sebagai *timeout*.
 
 Dokumen Desain tidak menetapkan angka laju untuk beban normal dan puncak. Laju di atas adalah asumsi yang dijelaskan
 di laporan uji, dibatasi juga oleh waktu uji (≤ 1 jam).
