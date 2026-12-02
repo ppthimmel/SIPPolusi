@@ -48,8 +48,9 @@ masing-masing ≥ 1.000 permintaan (1 dan 2 req/s), lalu `stress-1…6` mulai 3 
 
 **Urutan dan preferensi.** Sejak revisi review PR #134, pasangan diacak dengan *seed* tetap (`PAIR_ORDER=shuffled`,
 `PAIR_SEED=111`), sehingga rute jauh (`longer-trips`, 3–8 km) tersebar dan tidak datang sebagai blok 50 permintaan;
-`PAIR_ORDER=file` memakai urutan file seperti uji versi 1 dan 2. Alpha digeser setiap putaran, sehingga setiap pasangan
-bertemu kelima alpha. Uji berhenti setelah `normal` bila fase itu sudah gagal, dan tahap `peak` tidak dimulai bila
+`PAIR_ORDER=file` memakai urutan file seperti uji versi 1 dan 2. Alpha digeser setiap putaran 250 permintaan, sehingga setiap pasangan
+bertemu kelima alpha setelah 1.250 permintaan **dalam satu fase**; nomor permintaan dimulai dari nol di setiap fase, jadi
+fase `normal` (±600 permintaan) memberi setiap pasangan 2–3 alpha. Uji berhenti setelah `normal` bila fase itu sudah gagal, dan tahap `peak` tidak dimulai bila
 bisa menyentuh menit 15–30. Jumlah permintaan yang tidak sempat dikirim k6 tersimpan di `<fase>.meta.json`
 (`dropped_iterations`).
 
