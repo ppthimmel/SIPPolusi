@@ -1,0 +1,341 @@
+{
+  "description": "Statistik normalisasi. Fitur: jam masukan blok train pada node grup train split tetap (fitur non-sensor tidak memuat label, sehingga dapat dipakai pula pada fold LOSO). Target dan rasio GEOS-CF/SPKU: PM2.5 dari split train (stasiun train × blok train); NO2 per fold LOSO dari blok train tanpa grup yang ditahan. Rekayasa fitur (log1p umur, sin/cos arah angin) dilakukan model.",
+  "fit_rows": {
+    "feature_rows": 774306,
+    "nodes": 702,
+    "first_time_utc": "2026-09-12 02:00:00+00:00",
+    "last_time_utc": "2026-10-28 00:00:00+00:00",
+    "label_first_time_utc": "2026-09-13 01:00:00+00:00",
+    "label_last_time_utc": "2026-10-28 00:00:00+00:00"
+  },
+  "features": {
+    "no2_mol_m2": {
+      "n": 774306,
+      "missing_fraction": 0.0,
+      "median": 0.00015326858556363732,
+      "mean": 0.00019565046557112794,
+      "std": 0.00013367933058178232
+    },
+    "ntl": {
+      "n": 774306,
+      "missing_fraction": 0.0,
+      "median": 48.38858413696289,
+      "mean": 52.30777691600715,
+      "std": 19.339725206402495
+    },
+    "temperature_2m": {
+      "n": 774306,
+      "missing_fraction": 0.0,
+      "median": 28.5,
+      "mean": 29.401541219661155,
+      "std": 3.29095683505965
+    },
+    "relative_humidity_2m": {
+      "n": 774306,
+      "missing_fraction": 0.0,
+      "median": 71.0,
+      "mean": 67.38531278331823,
+      "std": 17.15460184677531
+    },
+    "wind_speed_10m": {
+      "n": 774306,
+      "missing_fraction": 0.0,
+      "median": 4.599999904632568,
+      "mean": 5.252311874224938,
+      "std": 2.6304534411752827
+    },
+    "wind_direction_10m": {
+      "n": 774306,
+      "missing_fraction": 0.0,
+      "median": 145.0,
+      "mean": 150.80689029918403,
+      "std": 107.65886600885052
+    },
+    "boundary_layer_height": {
+      "n": 774306,
+      "missing_fraction": 0.0,
+      "median": 310.0,
+      "mean": 637.4206708975521,
+      "std": 639.3092067530857
+    },
+    "precipitation": {
+      "n": 774306,
+      "missing_fraction": 0.0,
+      "median": 0.0,
+      "mean": 0.10389845843274055,
+      "std": 0.5149384287292014
+    },
+    "surface_pressure": {
+      "n": 774306,
+      "missing_fraction": 0.0,
+      "median": 1009.9000244140625,
+      "mean": 1009.9304649650456,
+      "std": 1.3690521845292136
+    },
+    "geoscf_pm25_ugm3": {
+      "n": 774306,
+      "missing_fraction": 0.0,
+      "median": 67.8125,
+      "mean": 74.20307112110716,
+      "std": 34.99571133599753
+    },
+    "geoscf_no2_ugm3": {
+      "n": 774306,
+      "missing_fraction": 0.0,
+      "median": 49.36442184448242,
+      "mean": 49.677823835414635,
+      "std": 23.452768918248008
+    },
+    "geoscf_fcst_pm25_ugm3": {
+      "n": 774306,
+      "missing_fraction": 0.0,
+      "median": 109.0,
+      "mean": 123.65872528109043,
+      "std": 64.64935246916029
+    },
+    "geoscf_fcst_no2_ugm3": {
+      "n": 774306,
+      "missing_fraction": 0.0,
+      "median": 94.24116516113281,
+      "mean": 92.86333840055235,
+      "std": 43.37512248833578
+    },
+    "hour_sin": {
+      "n": 774306,
+      "missing_fraction": 0.0,
+      "median": 0.0,
+      "mean": -0.0008757260314789234,
+      "std": 0.7068285817911759
+    },
+    "hour_cos": {
+      "n": 774306,
+      "missing_fraction": 0.0,
+      "median": 6.123234262925839e-17,
+      "mean": 0.00023465008489240437,
+      "std": 0.7073842734613637
+    },
+    "weekday_sin": {
+      "n": 774306,
+      "missing_fraction": 0.0,
+      "median": 0.0,
+      "mean": -0.00795498741613338,
+      "std": 0.7094312498062374
+    },
+    "weekday_cos": {
+      "n": 774306,
+      "missing_fraction": 0.0,
+      "median": -0.22252093255519867,
+      "mean": 0.04425161659501405,
+      "std": 0.7033390400564781
+    },
+    "no2_mol_m2_age_hours": {
+      "n": 774306,
+      "missing_fraction": 0.0,
+      "median": 36.856101989746094,
+      "mean": 52.670175973542264,
+      "std": 56.52870877704844
+    },
+    "ntl_age_hours": {
+      "n": 774306,
+      "missing_fraction": 0.0,
+      "median": 407.0002746582031,
+      "mean": 466.96096924087306,
+      "std": 248.0983179440652
+    },
+    "geoscf_pm25_age_hours": {
+      "n": 774306,
+      "missing_fraction": 0.0,
+      "median": 18.0,
+      "mean": 17.558476881233002,
+      "std": 6.30100067180978
+    },
+    "geoscf_no2_age_hours": {
+      "n": 774306,
+      "missing_fraction": 0.0,
+      "median": 18.0,
+      "mean": 17.558476881233002,
+      "std": 6.30100067180978
+    },
+    "weather_age_hours": {
+      "n": 774306,
+      "missing_fraction": 0.0,
+      "median": 5.0,
+      "mean": 5.497733454215775,
+      "std": 1.7069386246702725
+    },
+    "geoscf_fcst_pm25_lead_hours": {
+      "n": 774306,
+      "missing_fraction": 0.0,
+      "median": 22.0,
+      "mean": 22.39800543970988,
+      "std": 6.931884339804273
+    },
+    "geoscf_fcst_no2_lead_hours": {
+      "n": 774306,
+      "missing_fraction": 0.0,
+      "median": 22.0,
+      "mean": 22.39800543970988,
+      "std": 6.931884339804273
+    },
+    "ndvi": {
+      "n": 744283,
+      "missing_fraction": 0.038774,
+      "median": 0.23891852796077728,
+      "mean": 0.26921416908021767,
+      "std": 0.12106616443873906
+    },
+    "ndbi": {
+      "n": 744283,
+      "missing_fraction": 0.038774,
+      "median": 0.025783013552427292,
+      "mean": 0.0119436990438103,
+      "std": 0.09251374770410328
+    },
+    "ndvi_age_hours": {
+      "n": 744283,
+      "missing_fraction": 0.038774,
+      "median": 635.000732421875,
+      "mean": 1080.9323427763993,
+      "std": 1383.607928394155
+    },
+    "ndbi_age_hours": {
+      "n": 744283,
+      "missing_fraction": 0.038774,
+      "median": 635.000732421875,
+      "mean": 1080.9323427763993,
+      "std": 1383.607928394155
+    },
+    "dist_nearest_sensor_m": {
+      "n": 774306,
+      "missing_fraction": 0.0,
+      "median": 120.31180572509766,
+      "mean": 114.95034808243102,
+      "std": 42.799508630281345
+    }
+  },
+  "targets": {
+    "pm25": {
+      "protocol": "fixed_split",
+      "n": 69938,
+      "mean": 33.96107027176451,
+      "std": 25.790256204883626,
+      "geoscf_mean": 73.33824920654297,
+      "ratio_geoscf_to_spku": 2.1594799168481136
+    },
+    "no2": {
+      "protocol": "loso; statistik per fold tanpa grup yang ditahan, blok train",
+      "per_held_out_group": {
+        "G_DKI1": {
+          "n": 12171,
+          "mean": 48.62038780708241,
+          "std": 47.17178227096475,
+          "geoscf_mean": 47.7074089050293,
+          "ratio_geoscf_to_spku": 0.9812223031688752
+        },
+        "G_DKI2": {
+          "n": 12190,
+          "mean": 54.107768252666126,
+          "std": 50.27168360594986,
+          "geoscf_mean": 49.59261703491211,
+          "ratio_geoscf_to_spku": 0.9165526251855428
+        },
+        "G_DKI3": {
+          "n": 12183,
+          "mean": 55.11921817286383,
+          "std": 50.69724969039165,
+          "geoscf_mean": 47.70142364501953,
+          "ratio_geoscf_to_spku": 0.8654227187225196
+        },
+        "G_DKI4": {
+          "n": 12208,
+          "mean": 55.390575442332896,
+          "std": 50.637498518667854,
+          "geoscf_mean": 49.53164291381836,
+          "ratio_geoscf_to_spku": 0.8942251008998043
+        },
+        "G_DKI5": {
+          "n": 12175,
+          "mean": 57.01242669404517,
+          "std": 49.801696555202355,
+          "geoscf_mean": 47.71158981323242,
+          "ratio_geoscf_to_spku": 0.8368629889984284
+        },
+        "G_DKI98": {
+          "n": 12172,
+          "mean": 55.254922362799874,
+          "std": 50.74284506727843,
+          "geoscf_mean": 49.561641693115234,
+          "ratio_geoscf_to_spku": 0.8969633758183033
+        },
+        "G_DKJ32": {
+          "n": 12258,
+          "mean": 55.751337901778435,
+          "std": 50.14478240125011,
+          "geoscf_mean": 50.97917556762695,
+          "ratio_geoscf_to_spku": 0.9144027298042788
+        },
+        "G_DKJ33": {
+          "n": 12178,
+          "mean": 55.685153145015605,
+          "std": 50.5260625548591,
+          "geoscf_mean": 47.714073181152344,
+          "ratio_geoscf_to_spku": 0.8568544842984461
+        },
+        "G_DKJ34": {
+          "n": 12193,
+          "mean": 55.80305421143279,
+          "std": 50.41674182452883,
+          "geoscf_mean": 49.496097564697266,
+          "ratio_geoscf_to_spku": 0.8869782893452565
+        },
+        "G_DKJ35": {
+          "n": 12286,
+          "mean": 55.11944245482663,
+          "std": 50.53547590057769,
+          "geoscf_mean": 47.80198669433594,
+          "ratio_geoscf_to_spku": 0.8672436542425525
+        },
+        "G_DKJ36": {
+          "n": 12191,
+          "mean": 53.37183660077107,
+          "std": 50.84617746927995,
+          "geoscf_mean": 47.71316909790039,
+          "ratio_geoscf_to_spku": 0.8939765265115699
+        },
+        "G_JMS3": {
+          "n": 13137,
+          "mean": 53.52474803988734,
+          "std": 49.39622569900608,
+          "geoscf_mean": 48.500362396240234,
+          "ratio_geoscf_to_spku": 0.9061296722050355
+        },
+        "G_LCS-21": {
+          "n": 13138,
+          "mean": 52.97829920840311,
+          "std": 48.83695134356547,
+          "geoscf_mean": 48.59613800048828,
+          "ratio_geoscf_to_spku": 0.9172838450197028
+        },
+        "G_LCS-23": {
+          "n": 12403,
+          "mean": 47.82502983149239,
+          "std": 43.75827018101583,
+          "geoscf_mean": 48.002296447753906,
+          "ratio_geoscf_to_spku": 1.003706565722721
+        },
+        "G_LCS-24": {
+          "n": 12365,
+          "mean": 46.956933683784875,
+          "std": 42.815660447745955,
+          "geoscf_mean": 47.944610595703125,
+          "ratio_geoscf_to_spku": 1.0210336756349854
+        }
+      }
+    }
+  },
+  "node_split_counts": {
+    "train": 702,
+    "test": 144,
+    "val": 144
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "source": "PostgreSQL schema 'ground_truth' (SIPPolusi Data Worker), CSV exports converted to Parquet",
+  "inputs": [
+    "D:\\Github\\SIPPolusi\\exports\\ground_truth_railway\\20261119T120554Z",
+    "D:\\Github\\SIPPolusi\\exports\\ground_truth\\20261119T112636Z"
+  ],
+  "snapshot_utc": "2026-11-19 11:17:35+00:00",
+  "in_jakarta_bbox_rule": {
+    "lon": [
+      106.68,
+      106.98
+    ],
+    "lat": [
+      -6.38,
+      -6.08
+    ]
+  },
+  "duplicates_dropped": 0,
+  "files": {
+    "station.parquet": {
+      "rows": 130,
+      "sha256": "e856e12e98710c8abd9def7c62fa96b418560480c5c186ca653d820d9bcbf035"
+    },
+    "observation.parquet": {
+      "rows": 827878,
+      "min_ts_utc": "2026-09-13 00:26:00+00:00",
+      "max_ts_utc": "2026-11-19 11:06:00+00:00",
+      "sha256": "9d8dfc36785f9bfecf658b03f750bab6ada637d73b72f3946d9bde910295180f"
+    }
+  }
+}
