@@ -75,6 +75,18 @@ def overlaps_data_worker(start: dt.datetime, seconds: float) -> bool:
     return False
 
 
+def pair_settings() -> tuple[str, int]:
+    """PAIR_ORDER and PAIR_SEED for route_load.js, checked before any traffic is sent (a bad value would otherwise
+    only fail after the first phase had already loaded the live site)."""
+    order, seed = os.environ.get("PAIR_ORDER", "shuffled"), os.environ.get("PAIR_SEED", "111")
+    if order not in ("shuffled", "file"):
+        raise SystemExit(f"PAIR_ORDER must be 'shuffled' or 'file', not {order!r}")
+    try:
+        return order, int(seed)
+    except ValueError:
+        raise SystemExit(f"PAIR_SEED must be a whole number, not {seed!r}") from None
+
+
 def run_k6(out_dir: pathlib.Path, phase: str, rate: float, seconds: int, offset: int) -> pathlib.Path:
     """One k6 run; the per-request JSON lines k6 prints with console.log go to <phase>.jsonl.gz."""
     env = ["-e", f"TARGET={TARGET}", "-e", f"RATE={rate:g}", "-e", f"DURATION={seconds}s", "-e", f"PHASE={phase}",
@@ -82,7 +94,7 @@ def run_k6(out_dir: pathlib.Path, phase: str, rate: float, seconds: int, offset:
     if os.environ.get("PROXY_TOKEN"):
         env += ["-e", "PROXY_TOKEN"]  # value taken from this process's environment by docker, never on a command line
     # Pair order (route_load.js): k6 runs in Docker and only sees what is passed with -e.
-    pair_order, pair_seed = os.environ.get("PAIR_ORDER", "shuffled"), os.environ.get("PAIR_SEED", "111")
+    pair_order, pair_seed = pair_settings()
     env += ["-e", f"PAIR_ORDER={pair_order}", "-e", f"PAIR_SEED={pair_seed}"]
     cmd = ["docker", "run", "--rm", "-i", "-v", f"{HERE}:/scripts:ro", "-w", "/scripts", *env, K6_IMAGE,
            "run", "--quiet", "--no-color", "--log-format=raw", "route_load.js"]
@@ -99,7 +111,7 @@ def run_k6(out_dir: pathlib.Path, phase: str, rate: float, seconds: int, offset:
     meta = {"phase": phase, "rate": rate, "seconds": seconds, "start": started.isoformat(), "end": utc().isoformat(),
             "k6_exit": proc.returncode, "requests": len(lines), "planned": max(1, round(rate * 60)) * seconds // 60,
             "dropped_iterations": summary.get("dropped_iterations"),
-            "pair_order": pair_order, "pair_seed": int(pair_seed) if pair_order == "shuffled" else None}
+            "pair_order": pair_order, "pair_seed": pair_seed if pair_order == "shuffled" else None}
     if meta["dropped_iterations"]:
         print(f"  k6 dropped {meta['dropped_iterations']} of {meta['planned']} planned requests", flush=True)
     (out_dir / f"{phase}.meta.json").write_text(json.dumps(meta, indent=1) + "\n")
@@ -314,6 +326,7 @@ def report(out_dir: pathlib.Path) -> dict:
 
 
 def cmd_run(args) -> int:
+    pair_settings()  # fails here, before any request, on a bad PAIR_ORDER or PAIR_SEED
     if not os.environ.get("PROXY_TOKEN"):
         print("PROXY_TOKEN is not set: every request would be one client and the gateway would rate-limit the test.",
               file=sys.stderr)
@@ -361,6 +374,7 @@ def cmd_run(args) -> int:
 
 
 def cmd_smoke(_args) -> int:
+    pair_settings()
     out_dir = HERE / "results" / f"smoke-{utc():%Y%m%dT%H%M%SZ}"
     out_dir.mkdir(parents=True)
     saved = os.environ.pop("PROXY_TOKEN", None)
