@@ -59,6 +59,9 @@ class CacheUnavailable(OsmApiError):
     query_timeout         a query exceeded statement_timeout or the client timeout
     surface_busy          every heatmap (exposure surface) query slot is taken; the
                           request is refused at once so routing keeps its connections
+    route_busy            the route data is not in memory yet (Cache API start-up, a new
+                          graph_version or window) and every database fallback slot stayed
+                          taken (RouteFallbackLimit, docs/devops/route-memory-cache.md)
     """
 
     status_code = 503
@@ -67,6 +70,7 @@ class CacheUnavailable(OsmApiError):
     DATABASE_UNAVAILABLE = "database_unavailable"
     QUERY_TIMEOUT = "query_timeout"
     SURFACE_BUSY = "surface_busy"
+    ROUTE_BUSY = "route_busy"
 
     def __init__(self, message: str, reason: str = DATABASE_UNAVAILABLE):
         super().__init__(message)

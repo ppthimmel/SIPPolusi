@@ -426,6 +426,9 @@ Konfigurasi dibaca dari environment, lalu dari `src/backend/.env`. Stack root
 | `OSM_CONNECT_TIMEOUT_S` | `5` | Batas waktu membuka koneksi. |
 | `OSM_POOL_MIN_SIZE` / `OSM_POOL_MAX_SIZE` | `2` / `10` | Ukuran pool asyncpg. |
 | `OSM_VERSION_CACHE_TTL_S` | `60` | Lama cache versi graf aktif. |
+| `OSM_CITY_GRAPH_CACHE` | `true` | Graf versi aktif disimpan di memori; subgraf rute (`read_road_graph` tanpa geometri) dipotong dari memori ([`route-memory-cache.md`](../../../docs/devops/route-memory-cache.md)). |
+| `OSM_CITY_GRAPH_LOAD_TIMEOUT_S` | `120` | `statement_timeout` dan batas waktu klien untuk memuat seluruh graf. |
+| `OSM_ROUTE_FALLBACK_MAX_CONCURRENCY` / `OSM_ROUTE_FALLBACK_WAIT_S` | `3` / `5` | Selama data rute belum di memori: pembacaan rute lewat DB yang boleh berjalan bersamaan, dan lama menunggu slot sebelum 503 `route_busy`. |
 | `OSM_SNAP_MAX_DISTANCE_M` | `200` | Jarak terjauh titik ke simpul (`snap_to_graph`, `assemble_request_subgraph`). |
 | `OSM_MAX_BBOX_KM2` | `25` | Luas bbox terbesar untuk `/graph` dan `/roads`. |
 | `OSM_STUDY_AREA_BBOX` | `106.68,-6.38,106.98,-6.08` | Wilayah studi: daratan DKI Jakarta. Kepulauan Seribu tidak termasuk. |

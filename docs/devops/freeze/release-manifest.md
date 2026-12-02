@@ -7,6 +7,11 @@ menggambarkan keadaan terkini (`generated_at`). Perubahan sesudah 08.51 UTC ada 
 [CHANGELOG](../../../CHANGELOG.md): sampai saat ini nama kolom `volume_mounts` (09.16) dan tier Cloud SQL
 `db-g1-small` (10.31).
 
+> **Sebagian sudah usang (2 Desember 2026).** Tier Cloud SQL kini `db-custom-1-3840`, dan Query Insights menyala
+> (01.43–01.51 UTC, CHANGELOG). Rute dilayani dari data di memori Cache API: lihat
+> [`../route-memory-cache.md`](../route-memory-cache.md). Daftar di atas dan baris "Basis data" di bawah mencatat
+> keadaan sebelum itu.
+
 **Commit yang berjalan.** Image aplikasi dibangun CI dari commit `61d63e97c471` (merge PR #128) dan diberi tag SHA
 lengkapnya. Kepala `dev` saat pembekuan adalah `349f163` (merge PR #129). Selisih keduanya hanya `scripts/gcp/` dan
 dokumentasi, tanpa kode aplikasi (`git diff --stat 61d63e9 349f163 -- . ':!docs' ':!scripts/gcp' ':!*.md'` kosong):
@@ -59,7 +64,7 @@ Confidence: berbasis galat LOSO (PR #123/#125), tabel `src/data_worker/spatial_m
 | Graf jalan | `jakarta-20261005` (299.067 simpul, 373.352 ruas), dari `gs://sippolusi-seed-87531247158` lewat job `seed-graph` |
 | Set rute TI-AI-09 | `gs://sippolusi-seed-87531247158` (masukan `package-route`) |
 | Dataset fitur | `ds-v0.4.0` (NO₂), `ds-v0.3.0` (PM2.5 cadangan), PR #110 |
-| Basis data | Cloud SQL `sippolusi-db`: PostgreSQL 18 + PostGIS, `db-f1-micro` saat pembekuan, `db-g1-small` sejak 10.31 UTC (CHANGELOG), 10 GB SSD, IP privat saja. Skema `osm`, `pollution`, `ground_truth` (Data Worker) dan basis data MLflow (secret `mlflow-backend-store-uri`) |
+| Basis data | Cloud SQL `sippolusi-db`: PostgreSQL 18 + PostGIS, `db-f1-micro` saat pembekuan, `db-g1-small` sejak 10.31 UTC (CHANGELOG), *(usang: `db-custom-1-3840` sejak 2 Desember 2026, 01.46 UTC, lihat CHANGELOG)* 10 GB SSD, IP privat saja. Skema `osm`, `pollution`, `ground_truth` (Data Worker) dan basis data MLflow (secret `mlflow-backend-store-uri`) |
 | Cache polusi | ditulis Data Worker per jam sejak 17 November 2026, 05.00 UTC; dapat dibangun ulang dari sumber |
 
 ## Konfigurasi

@@ -43,7 +43,7 @@ Ikuti urutan ini; setiap langkah bergantung pada langkah sebelumnya. Lewati lang
    `sippolusi-observability` dengan peran di `config-snapshot.json` (`service_accounts`) dan
    [`scripts/gcp/README.md`](../../scripts/gcp/README.md#rahasia-dan-akun-layanan). Workload Identity
    `github/sippolusi-dev`: `scripts/gcp/wif-provider.yaml`.
-3. **Cloud SQL.** PostgreSQL 18, `db-g1-small` (sejak 1 Desember 2026; lihat CHANGELOG), 10 GB SSD, IP privat saja di
+3. **Cloud SQL.** PostgreSQL 18, `db-custom-1-3840` (sejak 2 Desember 2026; sebelumnya `db-g1-small`; lihat CHANGELOG), Query Insights menyala, 10 GB SSD, IP privat saja di
    VPC `default`; buat basis data dan
    pengguna aplikasi serta PostGIS. Data Worker membuat skema `osm`, `pollution`, `ground_truth`, `worker` pada siklus
    pertama.
@@ -112,6 +112,11 @@ perjalanan ke laporan.
 - Cloud SQL mudah jenuh. Dengan `db-f1-micro`, heatmap yang di-*zoom out* dan rute melewati `statement_timeout`; sejak
   1 Desember tier-nya `db-g1-small`. Banyak heatmap *zoom out* serentak tetap dapat ditolak (`surface_busy`) atau
   melewati 6 detik; batas heatmap ada di PR #122.
+  > **Usang untuk rute (2 Desember 2026).** Uji beban #111 menunjukkan rute jauh berurutan menghabiskan pool
+  > koneksi bahkan pada 1 req/s. Kini graf dan bobot rute dilayani dari memori Cache API, dan tier Cloud SQL
+  > `db-custom-1-3840`: lihat [`route-memory-cache.md`](route-memory-cache.md). Batas heatmap di atas tetap berlaku.
+  > Setelah `cache-api` dipulihkan, rute membaca basis data sampai log `city graph ... loaded into memory` dan
+  > `window weights ... loaded into memory` muncul.
 - Server GEOS-CF NCCS kadang *timeout* atau menjawab sebagian; sumber itu `unavailable`/`failed` tanpa menghentikan
   estimasi.
 - `gcloud` di Git Bash Windows salah mengurai argumen berspasi; pakai PowerShell atau berkas YAML job.
