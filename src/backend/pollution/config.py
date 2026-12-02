@@ -42,6 +42,17 @@ class PollutionSettings(BaseSettings):
     # so it is short, and the route still succeeds without it.
     provenance_statement_timeout_ms: int = Field(1000, gt=0)
 
+    # Route reads from memory (issue #111, docs/devops/route-memory-cache.md): the latest
+    # complete window's weights are loaded once per window, and each window's and run's
+    # model_metadata once, so POST /v1/routes does not query the pollution schema per request.
+    # Until the window is loaded (start-up, a new window) routes read the database as before.
+    route_cache: bool = True
+    # Seconds the latest complete window is reused before asking the database again. A window
+    # completed by the Data Worker is used at most this much later; 0 asks on every call.
+    latest_window_ttl_s: float = Field(30.0, ge=0)
+    # statement_timeout and client timeout of the whole-window load (one query, ~370k rows).
+    window_load_timeout_s: float = Field(120.0, gt=0)
+
 
 @lru_cache
 def get_pollution_settings() -> PollutionSettings:

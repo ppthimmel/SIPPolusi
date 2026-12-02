@@ -458,3 +458,50 @@ async def test_route_read_without_lineage_matches_full_read(writer, cache_dsn):
             assert await conn.fetchval("SHOW work_mem") != "32MB"
     finally:
         await db.close()
+
+
+async def test_route_memory_cache_reads_what_the_database_reads(writer, cache_dsn):
+    """Issue #111: with the city graph and window weights in memory, route reads return exactly
+    what the database reads return, for every bbox and mode (docs/devops/route-memory-cache.md)."""
+    write_graph(writer, "v1", footway_edge=0)
+    write_weights(writer, W1, range(1, 25), "v1", pm25=30.0)
+    write_weights(writer, W2, range(1, 25), "v1", pm25=20.0)
+    db = OsmDatabase(OsmSettings(_env_file=None, DATABASE_URL=cache_dsn))
+    try:
+        osm_db = OsmRepository(db, version_cache_ttl_s=0)
+        pollution_db = PollutionRepository(db, osm_db, clock=lambda: NOW)
+        osm_mem = OsmRepository(db, version_cache_ttl_s=0, city_graph=True)
+        pollution_mem = PollutionRepository(db, osm_mem, clock=lambda: NOW, route_cache=True,
+                                            latest_window_ttl_s=60)
+        await osm_mem.warm_city_graph()
+        await pollution_mem.warm_route_cache()
+        await osm_mem.city_graph.wait()
+        await pollution_mem.route_weights.wait()
+        assert osm_mem.city_graph.key == "v1" and pollution_mem.route_weights.get((W2, pollution_mem._latest[1].completed_at))
+
+        boxes = [BBOX_ALL, BBox(106.7995, -6.2005, 106.8005, -6.1965), BBox(106.8015, -6.1985, 106.8025, -6.1975),
+                 BBox(106.8010, -6.2000, 106.8020, -6.1990),  # bbox edges on grid lines
+                 BBox(106.70, -6.30, 106.71, -6.29)]
+        for bbox in boxes:
+            for mode in Mode:
+                expected = await osm_db.read_road_graph(bbox, mode, include_geometry=False)
+                got = await osm_mem.read_road_graph(bbox, mode, include_geometry=False)
+                assert sorted(got.edges, key=lambda e: e.edge_id) == sorted(expected.edges, key=lambda e: e.edge_id)
+                assert (got.nodes, got.rejected) == (expected.nodes, expected.rejected)
+                for m in (mode, None):
+                    expected_w = await pollution_db.read_pollution_weight(bbox, mode=m, lineage=False)
+                    got_w = await pollution_mem.read_pollution_weight(bbox, mode=m, lineage=False)
+                    assert (got_w.weights, got_w.excluded, got_w.window) == \
+                        (expected_w.weights, expected_w.excluded, expected_w.window)
+
+        # A rewritten window is read from the database until the new one is loaded.
+        write_weights(writer, W2, range(1, 25), "v1", pm25=25.0)
+        pollution_mem._latest = None
+        fresh = await pollution_mem.read_pollution_weight(BBOX_ALL, lineage=False)
+        assert {w.pm25_ugm3 for w in fresh.weights} == {25.0}
+        await pollution_mem.route_weights.wait()
+        assert {w.pm25_ugm3 for w in (await pollution_mem.read_pollution_weight(BBOX_ALL, lineage=False)).weights} == {25.0}
+        await osm_mem.close()
+        await pollution_mem.close()
+    finally:
+        await db.close()
