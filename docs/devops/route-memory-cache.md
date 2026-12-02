@@ -81,6 +81,27 @@ Jalur memori mengembalikan `RoadGraph` dan `PollutionRead` yang sama dengan jalu
   paling cepat 60 detik kemudian, bukan pada setiap permintaan.
 - **Batas waktu pemuatan.** Setiap pemuatan berjalan dalam satu transaksi *read-only* dengan `statement_timeout` dan
   batas waktu klien sendiri (120 s). Pool tetap memakai 1,5 s untuk kueri seukuran permintaan.
+- **Start-up tidak pernah gagal karena pemanasan.** Error apa pun saat memulai pemuatan dicatat sebagai *warning*,
+  termasuk error asyncpg yang tidak diterjemahkan, misalnya tabel yang belum dibuat ketika skema sedang dipulihkan.
+  Setelah itu rute membaca basis data.
+
+### Jalur cadangan dibatasi (review PR #135)
+
+Selama data belum di memori, rute membaca basis data. Itu jalur yang menghabiskan pool pada uji 1 Desember. Kondisi
+ini terjadi:
+- **saat *cold start*** (`min-instances=0`), sekitar 15–20 s pemanasan;
+- **saat *scale-out*** ke instance kedua di bawah beban;
+- **saat ada window baru**, sekali per jam, khusus untuk bobot.
+
+Karena itu pembacaan rute lewat basis data dibatasi oleh satu `RouteFallbackLimit` (`osm/memory_cache.py`) yang
+dipakai bersama oleh pembacaan graf dan bobot:
+- **Jumlah slot.** Paling banyak `OSM_ROUTE_FALLBACK_MAX_CONCURRENCY` (3) pembacaan berjalan bersamaan. Pembacaan
+  subgraf memegang 2 koneksi dan pembacaan bobot 1, jadi paling banyak 6 dari 10 koneksi pool. Sisanya tetap tersedia
+  untuk pemuatan cache (2), heatmap (2), dan lainnya.
+- **Waktu tunggu.** Pembacaan yang tidak mendapat slot menunggu `OSM_ROUTE_FALLBACK_WAIT_S` (5 s), lalu dijawab 503
+  `cache_unavailable` dengan `reason: route_busy`. Pembacaan yang ditolak tidak menyentuh pool.
+- **Cek ulang memori.** Setelah mendapat slot, pembacaan memeriksa memori sekali lagi. Kalau data sudah termuat selama
+  menunggu, pembacaan itu dilayani dari memori.
 
 ## 3. Konfigurasi
 
@@ -88,6 +109,8 @@ Jalur memori mengembalikan `RoadGraph` dan `PollutionRead` yang sama dengan jalu
 |---|---|---|
 | `OSM_CITY_GRAPH_CACHE` | `true` | Graf kota di memori. `false` = kembali membaca DB per permintaan |
 | `OSM_CITY_GRAPH_LOAD_TIMEOUT_S` | `120` | `statement_timeout` dan batas waktu klien untuk pemuatan graf |
+| `OSM_ROUTE_FALLBACK_MAX_CONCURRENCY` | `3` | Pembacaan rute lewat DB yang boleh berjalan bersamaan selama data belum di memori |
+| `OSM_ROUTE_FALLBACK_WAIT_S` | `5` | Lama menunggu slot sebelum 503 `route_busy` |
 | `POLLUTION_ROUTE_CACHE` | `true` | Bobot window terbaru dan `model_metadata` di memori |
 | `POLLUTION_LATEST_WINDOW_TTL_S` | `30` | Lama window terbaru dipakai ulang; `0` = tanya DB setiap kali |
 | `POLLUTION_WINDOW_LOAD_TIMEOUT_S` | `120` | `statement_timeout` dan batas waktu klien untuk pemuatan window |
@@ -114,9 +137,22 @@ sendiri. `cache-api` berjalan dengan `--no-cpu-throttling` (`scripts/gcp/deploy.
 tetap mendapat CPU di luar permintaan. Di platform dengan memori lebih kecil, matikan cache lewat variabel di atas.
 
 **Yang perlu diperhatikan di log `cache-api`:**
-- `city graph <versi>: N nodes, M edges` dan `city graph <versi> loaded into memory in X s`;
-- `window weights <window>: N rows` dan `window weights (...) loaded into memory in X s`;
+- `city graph <versi>: N nodes, M edges` dan `city graph <versi> loaded into memory in X s (process RSS N MB)`;
+- `window weights <window>: N rows` dan `window weights (...) loaded into memory in X s (process RSS N MB)`;
 - `... not loaded into memory (...); requests read the database`, yang menandakan pemuatan gagal.
+
+Angka memori di atas berasal dari graf sintetis. Data asli bisa lebih besar, misalnya karena `tags` simpul, dan saat
+pemuatan ulang objek lama, *record* asyncpg, dan objek baru hidup bersamaan. Setelah *deploy*, cek angka RSS di log
+dan metrik memori Cloud Run `cache-api`.
+
+**GIL.** `CityGraph.build` (±11 s) dan `WindowWeights` (±6 s, sekali per jam per instance) berjalan di *thread*, tetapi
+berupa loop Python murni. Keduanya tetap memperebutkan GIL dengan *event loop*, sehingga latensi permintaan lain bisa
+naik selama pembangunan. Uji ulang perlu mengukur p95 pada menit setelah window baru selesai ditulis dan saat instance
+baru bangun.
+
+**Urutan ruas.** Jalur memori mengembalikan ruas urut `edge_id`, sedangkan urutan dari basis data tidak tentu. Kalau
+solver memecah biaya seri menurut urutan, rute dengan biaya yang sama bisa berbeda antara kedua jalur. Ini bukan
+regresi, karena urutan dari basis data sendiri sudah tidak tentu.
 
 ## 5. Infrastruktur: Cloud SQL `db-custom-1-3840`
 
@@ -139,6 +175,8 @@ selama cache belum dimuat. Perbaikan utamanya tetap ada di aplikasi (bagian 2).
   18-3.6 lokal (`src/backend/testdb`).
 - **Belum dilakukan.** Uji beban ulang #111 (fase *cold*, *normal*, *peak*, dan *stress*) dijalankan setelah perubahan
   ini ter-*deploy*. Fase *cold* sebaiknya didahului 15–20 menit tanpa lalu lintas, agar waktu muat cache ikut terukur.
+  Uji ulang itu mengukur **dua perubahan sekaligus**, yaitu cache ini dan Cloud SQL `db-custom-1-3840`. Laporannya
+  perlu menyebutkan bahwa pengaruh keduanya tidak dapat dipisahkan.
 
 ## 7. Belum termasuk
 

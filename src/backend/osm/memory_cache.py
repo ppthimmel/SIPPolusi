@@ -11,12 +11,59 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any, Generic, TypeVar
+
+from .errors import CacheUnavailable
 
 logger = logging.getLogger("osm")
 
 V = TypeVar("V")
+
+
+def rss_mb() -> float | None:
+    """Resident memory of this process in MB (Linux /proc; None elsewhere), logged after each load."""
+    try:
+        for line in Path("/proc/self/status").read_text().splitlines():
+            if line.startswith("VmRSS:"):
+                return int(line.split()[1]) / 1024
+    except (OSError, ValueError, IndexError):
+        return None
+    return None
+
+
+class RouteFallbackLimit:
+    """Caps route reads that go to the database because the route data is not in memory yet.
+
+    Those reads are the ones that ran the pool dry in the #111 load test (a route subgraph
+    read holds two connections, a weight read one). While the city graph or a window loads
+    (start-up, a new instance under load, a new graph_version or window) at most `slots`
+    of them run at once, so the pool keeps connections for the loads themselves, heatmaps
+    and the rest. A read waits up to wait_s for a slot and then gets 503 route_busy.
+    Callers re-check memory once they hold a slot: the data may have loaded meanwhile.
+    """
+
+    def __init__(self, slots: int = 3, wait_s: float = 5.0):
+        self._slots = asyncio.Semaphore(slots)
+        self._wait_s = wait_s
+
+    @asynccontextmanager
+    async def slot(self) -> AsyncIterator[None]:
+        try:
+            if self._slots.locked():
+                await asyncio.wait_for(self._slots.acquire(), self._wait_s)
+            else:
+                # A free slot is taken without waiting (wait_for(..., 0) would refuse it).
+                await self._slots.acquire()
+        except (TimeoutError, asyncio.TimeoutError):
+            raise CacheUnavailable("Data rute sedang dimuat ke memori dan jalur basis data sedang penuh; "
+                                   "coba lagi sebentar lagi.", CacheUnavailable.ROUTE_BUSY) from None
+        try:
+            yield
+        finally:
+            self._slots.release()
 
 
 class BackgroundValue(Generic[V]):
@@ -62,7 +109,9 @@ class BackgroundValue(Generic[V]):
                            self.name, key, type(exc).__name__, exc)
             return
         self._key, self._value, self._failed = key, value, None
-        logger.info("%s %s loaded into memory in %.1f s", self.name, key, time.perf_counter() - started)
+        rss = rss_mb()
+        logger.info("%s %s loaded into memory in %.1f s%s", self.name, key, time.perf_counter() - started,
+                    f" (process RSS {rss:.0f} MB)" if rss is not None else "")
 
     async def wait(self) -> None:
         """Wait for the running load, if any (start-up warm-up and tests)."""
