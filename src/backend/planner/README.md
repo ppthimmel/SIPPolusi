@@ -10,7 +10,9 @@ Multi-Objective Route Model. Langkahnya mengikuti Gambar 3.9 (R5–R11) dan Tabe
    α dan β ∈ [0, 1] dengan |α + β − 1| ≤ 10⁻⁶, moda, dan polutan. Semua dicek **sebelum**
    cache dibaca.
 2. **R6–R9:** `read_road_graph(bbox, mode)` dan `read_pollution_weight(bbox, "latest")` dibaca
-   **bersamaan**, keduanya untuk versi graf aktif yang sama.
+   **bersamaan**, keduanya untuk versi graf aktif yang sama. Di Cache API keduanya dilayani dari memori
+   setelah graf dan window termuat. Sebelum itu keduanya membaca basis data
+   ([`docs/devops/route-memory-cache.md`](../../../docs/devops/route-memory-cache.md), issue #111).
 3. **R10 `assemble_request_subgraph`:** snap titik ke simpul yang **layak**, lalu ambil bagian
    graf yang dapat dicapai dari simpul asal (lihat
    [`../osm/README.md`](../osm/README.md#snap-titik-asal-dan-tujuan)).

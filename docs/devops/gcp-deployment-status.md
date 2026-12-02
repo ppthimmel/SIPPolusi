@@ -8,6 +8,10 @@ Status as of **18 November 2026** (NO₂ model updated 28 November 2026). Projec
 > later changes in [`CHANGELOG.md`](../../CHANGELOG.md). This page is kept as the 18 November status; in particular,
 > observability now runs on the VM `observability-vm` with Grafana and Pushgateway on Cloud Run per request (#128,
 > #129), and PM2.5 uses IDW p=1 over all stations (#123).
+>
+> **Outdated (2 December 2026):** Cloud SQL is now `db-custom-1-3840` (not `db-f1-micro` as in the tables below), and
+> route planning reads the road graph and pollution weights from Cache API memory instead of the database on every
+> request. See [`route-memory-cache.md`](route-memory-cache.md) and `CHANGELOG.md`.
 Deployed from branch `TI-DO-10b`. Commands, URLs and resource details: [`scripts/gcp/README.md`](../../scripts/gcp/README.md).
 
 **Website:** https://frontend-87531247158.asia-southeast2.run.app
