@@ -11,8 +11,10 @@ START, END = "2026-12-02T03:29:00Z", "2026-12-02T04:08:00Z"
 
 
 def logs(flt):
-    out = subprocess.run(["gcloud", "logging", "read", flt, "--limit=50000", "--freshness=7d", "--format=json",
+    out = subprocess.run(["gcloud", "logging", "read", flt, "--limit=50000", "--freshness=30d", "--format=json",
                           "--project=sippolusi"], capture_output=True, text=True)
+    if out.returncode != 0:  # a failed read must not look like "no log lines"
+        sys.exit(f"gcloud logging read failed: {out.stderr.strip()}")
     return json.loads(out.stdout or "[]")
 
 
@@ -46,6 +48,8 @@ ca = logs(f'resource.type="cloud_run_revision" AND resource.labels.service_name=
 cache_api = sorted({(e["timestamp"][:19] + "Z", (e.get("textPayload") or "")[:200].split("    ", 1)[-1]) for e in ca})
 
 tok = subprocess.run(["gcloud", "auth", "print-access-token"], capture_output=True, text=True).stdout.strip()
+if not tok:
+    sys.exit("gcloud auth print-access-token gave no token (not logged in?)")
 
 
 def metric(m, aligner="ALIGN_MAX", extra="", reducer=None):

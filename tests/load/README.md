@@ -46,6 +46,13 @@ masing-masing ≥ 1.000 permintaan (1 dan 2 req/s), lalu `stress-1…6` mulai 3 
 | 1 | 1 Desember 2026 | [`docs/devops/load-stress-test-111.md`](../../docs/devops/load-stress-test-111.md) | [`results/20261201T131145Z/`](results/20261201T131145Z) |
 | 2 | 2 Desember 2026 | [`docs/devops/load-stress-test-111-v2.md`](../../docs/devops/load-stress-test-111-v2.md) | [`results/20261202T033013Z/`](results/20261202T033013Z) |
 
+**Urutan dan preferensi.** Sejak revisi review PR #134, pasangan diacak dengan *seed* tetap (`PAIR_ORDER=shuffled`,
+`PAIR_SEED=111`), sehingga rute jauh (`longer-trips`, 3–8 km) tersebar dan tidak datang sebagai blok 50 permintaan;
+`PAIR_ORDER=file` memakai urutan file seperti uji versi 1 dan 2. Alpha digeser setiap putaran, sehingga setiap pasangan
+bertemu kelima alpha. Uji berhenti setelah `normal` bila fase itu sudah gagal, dan tahap `peak` tidak dimulai bila
+bisa menyentuh menit 15–30. Jumlah permintaan yang tidak sempat dikirim k6 tersimpan di `<fase>.meta.json`
+(`dropped_iterations`).
+
 Permintaan yang masih berjalan saat sebuah tahap berakhir diberi waktu 75 detik untuk selesai (`gracefulStop` di
 `route_load.js`), lebih lama dari *timeout* 70 detik. Dengan bawaan k6 (30 detik), permintaan lambat yang sebenarnya
 berhasil terpotong dan tercatat sebagai *timeout*.

@@ -2,8 +2,10 @@
 import json, subprocess, sys, collections, urllib.request, urllib.parse, math
 START, END = "2026-12-01T13:12:57Z", "2026-12-01T13:24:30Z"
 def logs(flt):
-    out = subprocess.run(["gcloud", "logging", "read", flt, "--limit=20000", "--freshness=1d", "--format=json",
+    out = subprocess.run(["gcloud", "logging", "read", flt, "--limit=20000", "--freshness=30d", "--format=json",
                           "--project=sippolusi"], capture_output=True, text=True)
+    if out.returncode != 0:  # a failed read must not look like "no log lines"
+        sys.exit(f"gcloud logging read failed: {out.stderr.strip()}")
     return json.loads(out.stdout or "[]")
 def pct(v, q):
     s = sorted(v); k = (len(s) - 1) * q; lo, hi = math.floor(k), math.ceil(k)
@@ -28,6 +30,8 @@ for e in ca:
 sql = logs(f'resource.type="cloudsql_database" AND severity>=ERROR AND timestamp>="2026-12-01T13:11:00Z" AND timestamp<="{END}"')
 sql_err = sorted({(e["timestamp"][:19] + "Z", (e.get("textPayload") or "").split("ERROR:")[-1].strip()[:80]) for e in sql})
 tok = subprocess.run(["gcloud", "auth", "print-access-token"], capture_output=True, text=True).stdout.strip()
+if not tok:
+    sys.exit("gcloud auth print-access-token gave no token (not logged in?)")
 def metric(m, aligner="ALIGN_MAX", extra="", reducer=None):
     p = {"filter": f'metric.type="{m}"' + extra, "interval.startTime": "2026-12-01T13:08:00Z",
          "interval.endTime": "2026-12-01T13:26:00Z", "aggregation.alignmentPeriod": "60s",
