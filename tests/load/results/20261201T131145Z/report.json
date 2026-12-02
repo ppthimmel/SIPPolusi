@@ -1,0 +1,56 @@
+{
+ "target": "https://gateway-87531247158.asia-southeast2.run.app",
+ "phases": [
+  {
+   "phase": "cold",
+   "rate": 1.0,
+   "seconds": 60,
+   "start": "2026-12-01T13:11:45.604433+00:00",
+   "end": "2026-12-01T13:12:47.825419+00:00",
+   "k6_exit": 0,
+   "requests": 61,
+   "achieved_rps": 1.02,
+   "status": {
+    "200": 59,
+    "422": 2
+   },
+   "error_codes": {
+    "no_route_found": 2
+   },
+   "fallback_reasons": {},
+   "solvers": {
+    "weighted:weighted-astar-1": 59
+   },
+   "counted_for_latency": 59,
+   "excluded_400_422_429": 2,
+   "p50_ms": 306,
+   "p95_ms": 672,
+   "p99_ms": 795,
+   "max_ms": 827,
+   "mean_ms": 359,
+   "error_rate": 0.0,
+   "fallback_share": 0.0,
+   "rate_limited_share": 0.0,
+   "server_side_gateway": {
+    "log_lines": 61,
+    "status": {
+     "200": 59,
+     "422": 2
+    },
+    "p50_ms": 249,
+    "p95_ms": 625,
+    "max_ms": 778
+   },
+   "cloud_metrics": {
+    "cache_api_cpu_p99": 0.01,
+    "cache_api_instances_max": 1.0,
+    "gateway_instances_max": 1.0,
+    "cloudsql_cpu_max": 0.101,
+    "cloudsql_memory_max": 0.466,
+    "cloudsql_backends_max": 7.0
+   }
+  }
+ ],
+ "max_capacity_rps": null,
+ "stopped_by": null
+}

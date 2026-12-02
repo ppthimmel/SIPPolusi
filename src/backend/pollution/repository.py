@@ -13,16 +13,20 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 from collections import Counter
 from collections.abc import Callable
+from contextlib import nullcontext
 from datetime import datetime
 
 from osm.db import OsmDatabase
 from osm.errors import CacheUnavailable, NotFound
+from osm.memory_cache import BackgroundValue, RouteFallbackLimit
 from osm.models import BBox, Mode
 from osm.repository import OsmRepository
 
 from .models import UTC, EdgeWeight, PollutionRead, TimeWindow, WindowInfo
+from .window_cache import WindowWeights, window_key
 
 logger = logging.getLogger("pollution")
 
@@ -87,6 +91,28 @@ _SQL_WEIGHTS = _SQL_WEIGHTS_TEMPLATE.format(lineage=_LINEAGE, lineage_join=_JOIN
 _SQL_WEIGHTS_WITHOUT_LINEAGE = _SQL_WEIGHTS_TEMPLATE.format(lineage="", lineage_join="")
 
 _WEIGHT_FIELDS = tuple(EdgeWeight.__dataclass_fields__)
+
+# A whole complete window for the in-memory route weights (pollution.window_cache): the columns
+# of _SQL_WEIGHTS_WITHOUT_LINEAGE without the bbox, plus each row's extent for the bbox test.
+_SQL_WINDOW_WEIGHTS = """
+SELECT p.edge_id,
+       round(p.pm25_ugm3::numeric, 4)::float8 AS pm25_ugm3,
+       round(p.no2_ugm3::numeric, 4)::float8 AS no2_ugm3,
+       round(p.exposure_index::numeric, 4)::float8 AS exposure_index,
+       round(p.confidence_score::numeric, 4)::float8 AS confidence_score,
+       p.background_source, p.estimation_source,
+       p.graph_version, p.model_version, p.metadata_id,
+       e.walk_allowed, e.bike_allowed,
+       ST_XMin(p.geom) AS min_lon, ST_YMin(p.geom) AS min_lat, ST_XMax(p.geom) AS max_lon, ST_YMax(p.geom) AS max_lat
+FROM pollution.edge_pollution p
+LEFT JOIN osm.road_edge e ON e.edge_id = p.edge_id AND e.graph_version = p.graph_version
+WHERE p.time_window_start = $1
+ORDER BY p.edge_id
+"""
+
+# Bounds on the small per-window and per-run lookups kept in memory.
+_WINDOW_METADATA_KEPT = 4
+_RUN_METADATA_KEPT = 4096
 
 # The run's per-pollutant provenance (source, model version, fallback reason) from
 # one row of the window, for routes read without lineage: one run writes a whole
@@ -180,7 +206,20 @@ class PollutionRepository:
         surface_wait_s: float = 1.0,
         surface_statement_timeout_ms: int = 6000,
         provenance_statement_timeout_ms: int = 1000,
+        *,
+        route_cache: bool = False,
+        latest_window_ttl_s: float = 0.0,
+        window_load_timeout_s: float = 120.0,
+        window_retry_s: float = 60.0,
+        route_fallback: RouteFallbackLimit | None = None,
     ):
+        """route_cache: keep the latest complete window's weights in memory and answer route reads
+        (read_pollution_weight without lineage) from it once loaded, and remember each window's and
+        each run's model_metadata (pollution.window_cache). latest_window_ttl_s: how long the latest
+        complete window is reused before asking the database again (0 = every call). Both off by
+        default; the Cache API turns them on (POLLUTION_ROUTE_CACHE, POLLUTION_LATEST_WINDOW_TTL_S).
+        route_fallback: caps the route weight reads that go to the database while the window is not
+        in memory; the same one as OsmRepository's, so both reads of a route share its slots."""
         self._db = db
         self._osm = osm
         self._stale_after_s = stale_after_s
@@ -192,6 +231,15 @@ class PollutionRepository:
         self._surface_wait_s = surface_wait_s
         self._surface_statement_timeout_ms = surface_statement_timeout_ms
         self._provenance_statement_timeout_ms = provenance_statement_timeout_ms
+        self._latest_ttl_s = latest_window_ttl_s
+        self._latest: tuple[float, WindowInfo] | None = None
+        self._window_load_timeout_s = window_load_timeout_s
+        self._route_cache = route_cache
+        self._route_fallback = route_fallback
+        self._weights: BackgroundValue[WindowWeights] | None = (
+            BackgroundValue("window weights", retry_s=window_retry_s) if route_cache else None)
+        self._window_metadata: dict[tuple, dict] = {}
+        self._run_metadata: dict[int, dict] = {}
 
     @staticmethod
     def _window(row) -> WindowInfo:
@@ -208,9 +256,15 @@ class PollutionRepository:
         return [self._window(r) for r in rows]
 
     async def latest_complete_window(self) -> WindowInfo | None:
+        """The latest complete window, reused for latest_window_ttl_s (an empty cache is never reused)."""
+        if self._latest is not None and time.monotonic() - self._latest[0] < self._latest_ttl_s:
+            return self._latest[1]
         async with self._db.connection() as conn:
             row = await conn.fetchrow(_SQL_LATEST_COMPLETE)
-        return self._window(row) if row else None
+        window = self._window(row) if row else None
+        if window is not None and self._latest_ttl_s > 0:
+            self._latest = (time.monotonic(), window)
+        return window
 
     async def get_window(self, window: TimeWindow) -> WindowInfo | None:
         async with self._db.connection() as conn:
@@ -312,30 +366,48 @@ class PollutionRepository:
 
     async def window_model_metadata(self, window: WindowInfo) -> dict:
         """model_metadata of the run that wrote window ({} for legacy rows): which
-        pollutants came from the registered model and which fell back to IDW."""
+        pollutants came from the registered model and which fell back to IDW.
+        With route_cache it is read once per window (window_key)."""
+        key = window_key(window)
+        if key in self._window_metadata:
+            return self._window_metadata[key]
         async with self._db.connection() as conn:
             value = await conn.fetchval(_SQL_WINDOW_MODEL_METADATA, window.time_window_start)
         if isinstance(value, str):
             value = json.loads(value)
-        return value if isinstance(value, dict) else {}
+        value = value if isinstance(value, dict) else {}
+        if self._route_cache:
+            if len(self._window_metadata) >= _WINDOW_METADATA_KEPT:
+                self._window_metadata.pop(next(iter(self._window_metadata)))
+            self._window_metadata[key] = value
+        return value
 
     async def model_metadata_by_id(self, metadata_ids) -> dict[int, dict]:
         """model_metadata of the given edge_metadata ids, under the short
-        provenance_statement_timeout_ms (it only labels a route; see planner.assembler)."""
+        provenance_statement_timeout_ms (it only labels a route; see planner.assembler).
+        With route_cache, ids already read are answered from memory: the Data Worker only
+        inserts edge_metadata rows, one per (run, value), and never changes them."""
         ids = sorted({int(i) for i in metadata_ids})
         if not ids:
             return {}
+        out = {i: self._run_metadata[i] for i in ids if i in self._run_metadata}
+        missing = [i for i in ids if i not in out]
+        if not missing:
+            return out
         async with self._db.connection() as conn:
             async with conn.transaction(readonly=True):
                 await conn.execute("SELECT set_config('statement_timeout', $1, true)",
                                    str(self._provenance_statement_timeout_ms))
-                rows = await conn.fetch(_SQL_MODEL_METADATA_BY_ID, ids)
-        out = {}
+                rows = await conn.fetch(_SQL_MODEL_METADATA_BY_ID, missing)
         for r in rows:
             value = r["model_metadata"]
             if isinstance(value, str):
                 value = json.loads(value)
             out[int(r["metadata_id"])] = value if isinstance(value, dict) else {}
+        if self._route_cache:
+            if len(self._run_metadata) + len(rows) > _RUN_METADATA_KEPT:
+                self._run_metadata.clear()
+            self._run_metadata.update({int(r["metadata_id"]): out[int(r["metadata_id"])] for r in rows})
         return out
 
     async def read_pollution_weight(
@@ -357,6 +429,24 @@ class PollutionRepository:
         """
         window = await self.resolve_window(time_window)
         version = (await self._osm.get_active_version()).version if graph_version == ACTIVE else graph_version
+        if self._weights is None or lineage:
+            return await self._read_weights_from_db(window, version, bbox, mode, lineage)
+        cached = self._weights.get(window_key(window))
+        if cached is None:
+            # Not in memory yet: read the database, at most route_fallback.slots route reads at once.
+            if time_window == "latest":
+                self._request_window(window)
+            async with self._fallback_slot():
+                cached = self._weights.get(window_key(window))  # it may have loaded while this read waited
+                if cached is None:
+                    return await self._read_weights_from_db(window, version, bbox, mode, lineage)
+        weights, excluded = await asyncio.to_thread(cached.read, bbox, version, mode)
+        stale, age = self.staleness(window)
+        return PollutionRead(window=window, graph_version=version, weights=weights,
+                             data_stale=stale, age_s=age, excluded=excluded)
+
+    async def _read_weights_from_db(self, window: WindowInfo, version: str | None, bbox: BBox, mode: Mode | None,
+                                    lineage: bool) -> PollutionRead:
         sql = _SQL_WEIGHTS if lineage else _SQL_WEIGHTS_WITHOUT_LINEAGE
         async with self._db.connection() as conn:
             if self._weights_work_mem:
@@ -395,3 +485,47 @@ class PollutionRepository:
         stale, age = self.staleness(window)
         return PollutionRead(window=window, graph_version=version, weights=weights,
                              data_stale=stale, age_s=age, excluded=dict(excluded))
+
+    # ------------------------------------------------------------ in-memory route weights
+
+    @property
+    def route_weights(self) -> BackgroundValue[WindowWeights] | None:
+        return self._weights
+
+    def _fallback_slot(self):
+        return self._route_fallback.slot() if self._route_fallback is not None else nullcontext()
+
+    def _request_window(self, window: WindowInfo) -> None:
+        assert self._weights is not None
+        self._weights.request(window_key(window), lambda: self._load_window(window))
+
+    async def warm_route_cache(self) -> None:
+        """Start loading the latest complete window into memory (Cache API start-up). Does not wait,
+        and never fails start-up: whatever goes wrong, routes read the database until it loads."""
+        if self._weights is None:
+            return
+        try:
+            window = await self.latest_complete_window()
+        except Exception as exc:  # e.g. an untranslated asyncpg error while the schemas are being restored
+            logger.warning("window weights not loaded at start-up (%s: %s)", type(exc).__name__, exc)
+            return
+        if window is not None:
+            self._request_window(window)
+
+    async def _load_window(self, window: WindowInfo) -> WindowWeights:
+        """Read every row of window in one read-only transaction with its own statement_timeout,
+        work_mem and client timeout (the pool's limits are for request-sized reads)."""
+        timeout_s = self._window_load_timeout_s
+        async with self._db.connection() as conn:
+            async with conn.transaction(readonly=True):
+                await conn.execute("SELECT set_config('statement_timeout', $1, true)", str(int(timeout_s * 1000)))
+                if self._weights_work_mem:
+                    await conn.execute("SELECT set_config('work_mem', $1, true)", self._weights_work_mem)
+                rows = await conn.fetch(_SQL_WINDOW_WEIGHTS, window.time_window_start, timeout=timeout_s)
+        weights = await asyncio.to_thread(WindowWeights, window, rows)
+        logger.info("window weights %s: %d rows", f"{window.time_window_start:%Y-%m-%dT%H:%M:%SZ}", len(weights))
+        return weights
+
+    async def close(self) -> None:
+        if self._weights is not None:
+            await self._weights.close()

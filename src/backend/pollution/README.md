@@ -82,6 +82,9 @@ punya time window `complete` (misalnya basis data lokal baru), `/edge-weights` m
 | `POLLUTION_SURFACE_MAX_CONCURRENCY` | `2` | Kueri heatmap (`/v1/exposure-surface`) yang boleh memegang koneksi bersamaan, per instans |
 | `POLLUTION_SURFACE_WAIT_S` | `1.0` | Lama permintaan heatmap menunggu slot sebelum dijawab 503 `surface_busy`; `0` = tanpa menunggu (slot kosong tetap dipakai) |
 | `POLLUTION_SURFACE_STATEMENT_TIMEOUT_MS` | `6000` | `statement_timeout` khusus kueri heatmap (`SET LOCAL`) |
+| `POLLUTION_ROUTE_CACHE` | `true` | Bobot window terbaru dan `model_metadata` disimpan di memori untuk rute ([`route-memory-cache.md`](../../../docs/devops/route-memory-cache.md)) |
+| `POLLUTION_LATEST_WINDOW_TTL_S` | `30` | Lama window terbaru dipakai ulang sebelum DB ditanya lagi; `0` = setiap kali |
+| `POLLUTION_WINDOW_LOAD_TIMEOUT_S` | `120` | `statement_timeout` dan batas waktu klien untuk memuat satu window utuh |
 
 Variabel koneksi (`DATABASE_URL`, `OSM_STATEMENT_TIMEOUT_MS`, dll.) sama dengan modul `osm`.
 
@@ -109,6 +112,10 @@ Kini kueri heatmap dibatasi tiga hal:
   `OSM_STATEMENT_TIMEOUT_MS`.
 
 ### Rute jarak jauh
+
+> **Usang untuk Cache API (2 Desember 2026).** Uraian di bawah menjelaskan pembacaan bobot dari basis data per
+> permintaan. Sejak issue #111, rute dilayani dari bobot window terbaru yang disimpan di memori, dan basis data hanya
+> dibaca sampai window itu termuat. Lihat [`docs/devops/route-memory-cache.md`](../../../docs/devops/route-memory-cache.md).
 
 Kueri EdgeWeight ikut dihitung dalam `statement_timeout` 1,5 detik, termasuk waktu mengirim baris ke Cache API.
 Untuk perjalanan 9 km diagonal (±64 ribu ruas), kueri lama melewati batas itu (503 `query_timeout`).
