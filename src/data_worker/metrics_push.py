@@ -23,6 +23,7 @@ from collections.abc import Iterable, Mapping, Sequence
 log = logging.getLogger("data_worker.metrics")
 
 GROUPING_PATH = "/metrics/job/data_worker"
+TRAINING_GROUPING_PATH = "/metrics/job/model_training"
 CYCLE_STATUSES = ("ok", "degraded", "failed", "skipped")
 SUCCESS_STATUSES = {"ok", "degraded"}
 INFERENCE_STEP = "trigger_downscale_inference"
@@ -43,6 +44,15 @@ _HELP = {
     "sippolusi_downscale_fallback": ("gauge", "1 when the pollutant fell back to IDW in the last run."),
     "sippolusi_downscale_model_source": ("gauge", "1 for the estimation source used per pollutant (last run)."),
     "sippolusi_downscale_confidence_edges": ("gauge", "Edges per confidence category (low, medium, high)."),
+    "model_training_last_run_status": ("gauge", "1 when the last scheduled training run was ok or had insufficient "
+                                                "data, 0 when it failed."),
+    "model_training_insufficient_data": ("gauge", "1 when the last training run stopped for lack of label range."),
+    "model_training_last_run_timestamp_seconds": ("gauge", "Unix time the last training run finished, any status."),
+    "model_training_last_success_timestamp_seconds": ("gauge", "Unix time the last ok or insufficient_data run "
+                                                               "finished."),
+    "model_training_candidate_registered": ("gauge", "1 when the last training run registered a candidate."),
+    "model_training_loso_val_rmse": ("gauge", "Pooled NO2 LOSO validation RMSE of the last run, by model."),
+    "model_training_duration_seconds": ("gauge", "Duration of the last training run."),
 }
 
 
@@ -150,4 +160,46 @@ def push_cycle(status: str, duration_s: float, window_end_s: float | None, steps
         return True
     except Exception as exc:  # noqa: BLE001 - a lost metric must not fail the cycle
         log.warning("metrik siklus tidak terkirim ke Pushgateway: %s", type(exc).__name__)
+        return False
+
+
+def training_samples(*, status: str, duration_s: float, candidate_registered: bool,
+                     loso_val_rmse: Mapping[str, float] | None = None,
+                     now: float | None = None) -> list[tuple[str, float, Mapping[str, object] | None]]:
+    """Samples of one scheduled training run (spatial_model.pipeline). ``status``: ok, insufficient_data, failed."""
+    now = time.time() if now is None else now
+    success = status in ("ok", "insufficient_data")
+    samples: list[tuple[str, float, Mapping[str, object] | None]] = [
+        ("model_training_last_run_status", 1 if success else 0, None),
+        ("model_training_insufficient_data", 1 if status == "insufficient_data" else 0, None),
+        ("model_training_last_run_timestamp_seconds", now, None),
+        ("model_training_candidate_registered", 1 if candidate_registered else 0, None),
+        ("model_training_duration_seconds", duration_s, None),
+    ]
+    if success:  # POST replaces only the families sent, so a failed run keeps the last success time
+        samples.append(("model_training_last_success_timestamp_seconds", now, None))
+    for model, value in sorted((loso_val_rmse or {}).items()):
+        if value is not None and math.isfinite(value):
+            samples.append(("model_training_loso_val_rmse", value, {"model": model}))
+    return samples
+
+
+def push_training(*, status: str, duration_s: float, candidate_registered: bool,
+                  loso_val_rmse: Mapping[str, float] | None = None, url: str | None = None, session=None) -> bool:
+    """Push one finished training run under ``job=model_training``; True when accepted. Never raises."""
+    url = url if url is not None else os.environ.get("PUSHGATEWAY_URL", "")
+    if not url:
+        return False
+    try:
+        body = _render(training_samples(status=status, duration_s=duration_s,
+                                        candidate_registered=candidate_registered, loso_val_rmse=loso_val_rmse))
+        if session is None:
+            import requests
+            session = requests
+        response = session.post(url.rstrip("/") + TRAINING_GROUPING_PATH, data=body.encode(),
+                                headers={"Content-Type": "text/plain; version=0.0.4"}, timeout=PUSH_TIMEOUT_S)
+        response.raise_for_status()
+        return True
+    except Exception as exc:  # noqa: BLE001 - a lost metric must not fail the run
+        log.warning("metrik pelatihan tidak terkirim ke Pushgateway: %s", type(exc).__name__)
         return False
