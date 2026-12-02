@@ -46,6 +46,9 @@ K6_IMAGE = "grafana/k6:2.4.0"
 NORMAL_RATE, PEAK_RATE = 1.0, 2.0
 COLD_S, NORMAL_S = 60, 600
 STEP_FACTOR, STEP_S, MAX_STEPS = 1.5, 120, 8
+GRACE_S = 75  # k6 gracefulStop (route_load.js): slow requests may finish this long after a phase ends
+GAP_S = 10  # pause between phases
+REPORT_WAIT_S = 90  # wait for Cloud Logging and Monitoring before the report
 P95_LIMIT_MS = 60_000
 ERROR_LIMIT = 0.01
 EXCLUDED = {400, 422, 429}
@@ -84,11 +87,17 @@ def run_k6(out_dir: pathlib.Path, phase: str, rate: float, seconds: int, offset:
     print(f"{started:%H:%M:%S} {phase}: {rate:g} req/s for {seconds} s", flush=True)
     proc = subprocess.run(cmd, capture_output=True, text=True, env={**os.environ})
     path = out_dir / f"{phase}.jsonl.gz"
-    lines = [l for l in (proc.stdout + "\n" + proc.stderr).splitlines() if l.startswith('{"t":')]
+    output = (proc.stdout + "\n" + proc.stderr).splitlines()
+    lines = [l for l in output if l.startswith('{"t":')]
     with gzip.open(path, "wt") as f:
         f.write("\n".join(lines) + ("\n" if lines else ""))
+    # k6's own counts (handleSummary in route_load.js): dropped_iterations are requests k6 could not start on time.
+    summary = next((json.loads(l)["summary"] for l in output if l.startswith('{"summary":')), {})
     meta = {"phase": phase, "rate": rate, "seconds": seconds, "start": started.isoformat(), "end": utc().isoformat(),
-            "k6_exit": proc.returncode, "requests": len(lines)}
+            "k6_exit": proc.returncode, "requests": len(lines), "planned": max(1, round(rate * 60)) * seconds // 60,
+            "dropped_iterations": summary.get("dropped_iterations")}
+    if meta["dropped_iterations"]:
+        print(f"  k6 dropped {meta['dropped_iterations']} of {meta['planned']} planned requests", flush=True)
     (out_dir / f"{phase}.meta.json").write_text(json.dumps(meta, indent=1) + "\n")
     if not lines:
         tail = "\n".join((proc.stderr or proc.stdout).splitlines()[-15:])
@@ -164,9 +173,13 @@ def stop_reason(step: dict, base: dict) -> str | None:
 
 
 def gcloud_json(*args: str) -> object:
+    """Run gcloud and parse its JSON; raises when gcloud fails (not logged in, no permission, ...), so a failed read
+    is never mistaken for "no requests"."""
     gc = shutil.which("gcloud") or "gcloud"
     out = subprocess.run([gc, *args, f"--project={PROJECT}", "--format=json"], capture_output=True, text=True)
-    return json.loads(out.stdout or "null") if out.returncode == 0 else None
+    if out.returncode != 0:
+        raise RuntimeError(f"gcloud {args[0]} {args[1]} failed: {out.stderr.strip().splitlines()[-1:] or out.returncode}")
+    return json.loads(out.stdout or "[]")
 
 
 def gateway_durations(start: str, end: str) -> dict:
@@ -174,7 +187,7 @@ def gateway_durations(start: str, end: str) -> dict:
     measures from the gateway). Only status, path and duration are logged (PNF-06)."""
     flt = (f'resource.type="cloud_run_revision" AND resource.labels.service_name="gateway" AND '
            f'jsonPayload.path="/v1/routes" AND jsonPayload.method="POST" AND timestamp>="{start}" AND timestamp<="{end}"')
-    rows = gcloud_json("logging", "read", flt, "--limit=20000", "--freshness=1d") or []
+    rows = gcloud_json("logging", "read", flt, "--limit=20000", "--freshness=30d")
     times, status = [], {}
     for e in rows:
         p = e.get("jsonPayload", {})
@@ -193,6 +206,8 @@ def cloud_metrics(start: str, end: str) -> dict:
     import urllib.request
     gc = shutil.which("gcloud") or "gcloud"
     token = subprocess.run([gc, "auth", "print-access-token"], capture_output=True, text=True).stdout.strip()
+    if not token:
+        raise RuntimeError("gcloud auth print-access-token gave no token (not logged in?)")
     queries = {
         "cache_api_cpu_p99": ('run.googleapis.com/container/cpu/utilizations', 'resource.labels.service_name="cache-api"',
                               "ALIGN_PERCENTILE_99"),
@@ -219,11 +234,29 @@ def cloud_metrics(start: str, end: str) -> dict:
             out[name] = round(max(vals), 3) if vals else None
         except Exception as exc:  # metrics are context, not the result
             out[name] = f"unavailable ({type(exc).__name__})"
+    if all(isinstance(v, str) for v in out.values()):
+        raise RuntimeError(f"no Cloud Monitoring metric could be read: {out}")
     return out
+
+
+def server_side(name: str, read, previous: dict, phase: str):
+    """A server-side read for the report; when it fails, the value saved in the previous report.json is kept (logs
+    expire after 30 days, gcloud may not be logged in), and nothing is replaced by an empty result."""
+    try:
+        return read()
+    except Exception as exc:
+        kept = previous.get(phase, {}).get(name)
+        if kept is not None:
+            print(f"  {phase} {name}: {exc}; keeping the value saved in report.json", file=sys.stderr)
+            return kept
+        print(f"  {phase} {name}: {exc}", file=sys.stderr)
+        return {"unavailable": str(exc)}
 
 
 def report(out_dir: pathlib.Path) -> dict:
     metas = sorted((json.loads(p.read_text()) for p in out_dir.glob("*.meta.json")), key=lambda m: m["start"])
+    saved = out_dir / "report.json"
+    previous = {p["phase"]: p for p in json.loads(saved.read_text())["phases"]} if saved.exists() else {}
     result = {"target": TARGET, "phases": []}
     base = None
     for m in metas:
@@ -236,8 +269,10 @@ def report(out_dir: pathlib.Path) -> dict:
             base = s
         if m["phase"].startswith("peak-") and base:
             entry["stop_reason"] = stop_reason(s, base)
-        entry["server_side_gateway"] = gateway_durations(m["start"], m["end"])
-        entry["cloud_metrics"] = cloud_metrics(m["start"], m["end"])
+        entry["server_side_gateway"] = server_side("server_side_gateway", lambda: gateway_durations(m["start"], m["end"]),
+                                                   previous, m["phase"])
+        entry["cloud_metrics"] = server_side("cloud_metrics", lambda: cloud_metrics(m["start"], m["end"]),
+                                             previous, m["phase"])
         result["phases"].append(entry)
     stress = [p for p in result["phases"] if p["phase"].startswith("peak-")]
     healthy = [p for p in stress if not p.get("stop_reason")]
@@ -248,11 +283,13 @@ def report(out_dir: pathlib.Path) -> dict:
     lines = ["| Phase | Rate (req/s) | Requests | Status | Counted | p50 (s) | p95 (s) | p99 (s) | Max (s) | Errors | "
              "Fallback | Gateway p95 (s) | Result |", "|---|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
     for p in result["phases"]:
-        verdict = ("lulus" if p.get("pass") else "gagal") if "pass" in p else (p.get("stop_reason") or "")
+        # The step that stopped the run shows why, before lulus/gagal.
+        verdict = p.get("stop_reason") or (("lulus" if p.get("pass") else "gagal") if "pass" in p else "")
+        gateway_p95 = p["server_side_gateway"].get("p95_ms")
+        gateway = f"{gateway_p95/1000:.2f}" if gateway_p95 is not None else "n/a"
         lines.append(f"| {p['phase']} | {p['rate']:g} | {p['requests']} | {p['status']} | {p['counted_for_latency']} | "
                      f"{p['p50_ms']/1000:.2f} | {p['p95_ms']/1000:.2f} | {p['p99_ms']/1000:.2f} | {p['max_ms']/1000:.2f} | "
-                     f"{(p['error_rate'] or 0):.2%} | {(p['fallback_share'] or 0):.1%} | "
-                     f"{p['server_side_gateway']['p95_ms']/1000:.2f} | {verdict} |")
+                     f"{(p['error_rate'] or 0):.2%} | {(p['fallback_share'] or 0):.1%} | {gateway} | {verdict} |")
     (out_dir / "report.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
     return result
@@ -264,12 +301,13 @@ def cmd_run(args) -> int:
               file=sys.stderr)
         return 2
     steps = plan()
-    stress_s = MAX_STEPS * (STEP_S + 10)
-    total = sum(s for _, _, s in steps) + 10 * len(steps) + stress_s
+    # Worst case of cold, normal and the first peak step, each with its grace period and pause, plus the report wait.
+    # Later peak steps are checked one by one before they start.
+    first = sum(s + GRACE_S + GAP_S for _, _, s in steps) + STEP_S + GRACE_S + GAP_S + REPORT_WAIT_S
     start = utc()
-    if overlaps_data_worker(start, total) and not args.allow_overlap:
-        print(f"the run (up to {total/60:.0f} min) would overlap a Data Worker cycle (minute 15-30); start after minute "
-              "30, or pass --allow-overlap", file=sys.stderr)
+    if overlaps_data_worker(start, first) and not args.allow_overlap:
+        print(f"cold, normal and peak-1 (up to {first/60:.0f} min) would overlap a Data Worker cycle (minute 15-30); "
+              "start after minute 30, or pass --allow-overlap", file=sys.stderr)
         return 2
     out_dir = HERE / "results" / f"{start:%Y%m%dT%H%M%SZ}"
     out_dir.mkdir(parents=True)
@@ -279,8 +317,17 @@ def cmd_run(args) -> int:
         offset += int(rate * seconds) + 100
         time.sleep(10)
     base = stats(load(out_dir / "normal.jsonl.gz"))
+    # A failed normal phase ends the run: raising the load on a live system that already fails helps nobody.
+    reason = stop_reason(base, base)
     rate = PEAK_RATE
+    if reason:
+        print(f"  stop after normal: {reason}")
     for i in range(1, MAX_STEPS + 1):
+        if reason:
+            break
+        if overlaps_data_worker(utc(), STEP_S + GRACE_S + GAP_S + REPORT_WAIT_S) and not args.allow_overlap:
+            print(f"  not starting peak-{i}: it could run into a Data Worker cycle (minute 15-30)")
+            break
         path = run_k6(out_dir, f"peak-{i}", rate, STEP_S, offset)
         offset += int(rate * STEP_S) + 100
         reason = stop_reason(stats(load(path), STEP_S), base)
@@ -290,7 +337,7 @@ def cmd_run(args) -> int:
         rate = round(rate * STEP_FACTOR, 2)
         time.sleep(10)
     print(f"results in {out_dir.relative_to(HERE.parents[1])}; collecting server-side metrics")
-    time.sleep(90)  # Cloud Monitoring and Logging lag a minute or two
+    time.sleep(REPORT_WAIT_S)  # Cloud Monitoring and Logging lag a minute or two
     report(out_dir)
     return 0
 

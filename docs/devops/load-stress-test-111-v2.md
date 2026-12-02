@@ -3,23 +3,37 @@
 | Versi | Tanggal uji | Versi sistem | Hasil singkat | Laporan |
 |---|---|---|---|---|
 | 1 | 1 Desember 2026, 13.11–13.24 UTC | `5f25053`, Cloud SQL `db-g1-small` | dihentikan di fase *normal*: 4,1 % 503 (Cloud SQL) | [`load-stress-test-111.md`](load-stress-test-111.md) |
-| **2** | **2 Desember 2026, 03.30–04.07 UTC** | **`3bfc438` (PR #135), Cloud SQL `db-custom-1-3840`** | ***normal* lulus; kapasitas 10,1 req/s** | dokumen ini |
+| **2** | **2 Desember 2026, 03.30–04.07 UTC** | **`3bfc438` (PR #135), Cloud SQL `db-custom-1-3840`** | ***normal* lulus; sistem menjawab paling banyak ±7,5–8,5 req/s** | dokumen ini |
 
 Laporan versi 1 tidak diubah. Versi ini mengulang uji yang sama dengan profil yang diperbarui (bagian 2) setelah
 perbaikan dari versi 1 di-deploy. Alat uji: [`tests/load/`](../../tests/load/README.md). Hasil mentah:
 [`tests/load/results/20261202T033013Z/`](../../tests/load/results/20261202T033013Z).
 
+Laporan ini sudah direvisi setelah review PR #134: angka kapasitas, throughput, dan jumlah 429, serta klaim "tanpa
+error", dikoreksi. Rinciannya ada di [Riwayat revisi](#riwayat-revisi).
+
 **Ringkasan.**
 - **Beban normal lulus.** Fase *normal* (1 req/s, 10 menit) lulus EDO-02 dan EDO-03: p95 **1,44 s**, error **0 %**.
   Di versi 1, fase yang sama gagal dengan 4,1 % 503.
-- **Kapasitas maksimum 10,1 req/s.** Beban puncak dinaikkan dari 2 req/s (×1,5 setiap 2 menit) sampai uji berhenti
-  di *peak-6* (15,2 req/s): **34,9 % permintaan ditolak 429** oleh Cloud Run, di atas batas berhenti 10 %. Tahap
-  terakhir yang sehat adalah *peak-5* (10,1 req/s).
-- **Tidak ada error sama sekali.** Sepanjang uji tidak ada 5xx, *timeout*, maupun rute *fallback*.
-- **Komponen yang pertama menurun adalah `cache-api`** saat menghitung rute (bagian 7). Throughput rute sukses mentok
-  di ±9–10 rute/s dengan CPU tertahan di sekitar satu dari dua vCPU per instance. Antrean yang ditimbulkannya membuat
-  `gateway` di Cloud Run kehabisan slot konkurensi dan menolak permintaan dengan 429. Cloud SQL tidak lagi menjadi
-  hambatan: CPU-nya ≤ 0,30.
+- **Sistem menjawab paling banyak ±7,5–8,5 permintaan per detik.** Beban puncak dinaikkan dari 2 req/s (×1,5 setiap
+  2 menit). Uji berhenti di *peak-6* (15,2 req/s) karena **34,9 % permintaan ditolak 429** oleh Cloud Run, di atas
+  batas berhenti 10 %. Penilaian tahap per tahap:
+  - **Menurut aturan berhenti skrip,** tahap terakhir yang lolos adalah *peak-5* (10,1 req/s). Tetapi di tahap itu
+    ±9,8 permintaan datang per detik sementara hanya 7,5–7,7 yang terjawab, sehingga antrean terus tumbuh. Tahap
+    2 menit terlalu pendek untuk membuat waktu tunggu melewati 60 s. Jadi 10,1 req/s **bukan** kapasitas yang bisa
+    dipertahankan.
+  - **Laju tertinggi yang antreannya tidak terus tumbuh** adalah *peak-4*, 6,75 req/s (bagian 7).
+  - **Bila penolakan 429 dihitung sebagai kegagalan,** tahap terakhir yang lulus EDO-03 adalah *peak-3* (4,5 req/s)
+    (bagian 5).
+- **Tidak ada 5xx atau *timeout*.** Rute *fallback* juga tidak ada. Namun mulai *peak-4* sebanyak 688 permintaan
+  (8 + 46 + 634) ditolak 429 oleh Cloud Run karena server penuh, dan penolakan ini adalah kegagalan dari sisi pengguna.
+- **Komponen yang pertama menurun adalah `cache-api`** saat menghitung rute (bagian 7):
+  - throughput rute sukses mentok di ±7,5–8,5 rute/s;
+  - CPU tertahan di sekitar satu dari dua vCPU per instance;
+  - antrean yang ditimbulkannya membuat `gateway` di Cloud Run kehabisan slot konkurensi dan menolak permintaan
+    dengan 429.
+
+  Cloud SQL tidak lagi menjadi hambatan: CPU-nya ≤ 0,30.
 
 | Fase | Laju | Permintaan | Status | p50 | p95 | Maks | Error (5xx + timeout) | 429 | EDO-02 (p95 < 60 s) | EDO-03 (error < 1 %) |
 |---|---:|---:|---|---:|---:|---:|---:|---:|---|---|
@@ -29,11 +43,12 @@ perbaikan dari versi 1 di-deploy. Alat uji: [`tests/load/`](../../tests/load/REA
 | peak-2 | 3 req/s | 341 | 331× 200, 10× 422 | 0,20 s | 29,07 s | 33,61 s | 0 % | 0 | lulus | lulus |
 | peak-3 | 4,5 req/s | 503 | 489× 200, 14× 422 | 2,08 s | 35,29 s | 38,82 s | 0 % | 0 | lulus | lulus |
 | peak-4 | 6,75 req/s | 754 | 726× 200, 20× 422, 8× 429 | 17,56 s | 38,62 s | 41,14 s | 0 % | 1,1 % | lulus | lulus |
-| **peak-5** | **10,1 req/s** | 1.172 | 1.091× 200, 35× 422, 46× 429 | 17,98 s | 34,84 s | 40,79 s | 0 % | 3,9 % | lulus | lulus |
+| peak-5 | 10,1 req/s | 1.172 | 1.091× 200, 35× 422, 46× 429 | 17,98 s | 34,84 s | 40,79 s | 0 % | 3,9 % | lulus | lulus |
 | peak-6 | 15,2 req/s | 1.814 | 1.148× 200, 32× 422, 634× 429 | 19,74 s | 36,91 s | 39,61 s | 0 % | **34,9 %** | — | — (berhenti: 429 > 10 %) |
 
-Waktu di tabel diukur di klien. Percobaan pertama *peak-3* terhenti karena artefak alat uji, lalu diulang; tabel
-memuat hasil ulangannya (bagian 5.1).
+Waktu di tabel diukur di klien. Kolom "EDO-03" mengikuti definisi desain (5xx + *timeout*); penilaian bila 429
+dihitung sebagai kegagalan ada di bagian 5. Percobaan pertama *peak-3* terhenti karena artefak alat uji, lalu diulang;
+tabel memuat hasil ulangannya (bagian 5.1).
 
 ## 1. Skenario, konfigurasi, dan environment
 
@@ -96,8 +111,9 @@ versi 1, tetapi pembandingnya kini fase *normal*: p95 > 60 s, error > 1 %, porsi
 - **Fase *normal* hanya 601 permintaan**, di bawah syarat ≥ 1.000, karena durasinya dibatasi 10 menit.
 - **Beban puncak tidak diuji sebagai satu profil ≥ 1.000 permintaan**, melainkan sebagai tahap naik. *peak-1*
   (2 req/s) hanya 240 permintaan.
-- **Laju yang tercapai lebih rendah dari rencana mulai *peak-2*.** k6 tidak sempat menjalankan sebagian iterasi
-  ketika banyak permintaan sedang menunggu:
+- **Laju yang tercapai lebih rendah dari rencana mulai *peak-2*.** k6 hanya memulai `RATE × 20` VU di awal tahap,
+  dan menambah VU di tengah tahap terlalu lambat, sehingga sebagian iterasi tidak sempat dijalankan ketika banyak
+  permintaan sedang menunggu. Penolakan ini membuat hasil tampak sedikit lebih baik daripada seharusnya:
 
 | Tahap | Rencana | Terkirim |
 |---|---:|---:|
@@ -116,14 +132,17 @@ Sama dengan versi 1, bagian 3:
 
 Semua 422 bernilai `no_route_found` (pasangan set uji tanpa rute, misalnya `trained-range-test-00020`).
 
-**Catatan tentang 429.** Di versi 1 semua 429 berasal dari *rate limiter* gateway. Di versi 2 seluruh 708 respons
-429 berasal dari **Cloud Run** di depan `gateway`: 690 di antaranya dengan pesan "The request was aborted after
-waiting too long for an available instance", dan 18 tanpa pesan. Respons ini tidak pernah sampai ke NGINX, jadi
-juga tidak tercatat di log akses gateway.
+**Catatan tentang 429.** Log permintaan Cloud Run untuk 03.29–04.08 UTC berisi 708 respons 429 dari layanan
+`gateway`, dari dua sumber:
+- **690 dari Cloud Run sendiri, semuanya di dalam tahap uji** (636 di *peak-6*, 46 di *peak-5*, 8 di *peak-4*),
+  dengan pesan "The request was aborted after waiting too long for an available instance". Respons ini tidak pernah
+  sampai ke NGINX, jadi tidak tercatat di log akses gateway. k6 menerima 688 di antaranya (634 + 46 + 8).
+- **18 dari *rate limiter* gateway saat cek prasyarat** setelah uji: 9 pukul 03.51.30 dan 9 pukul 03.52.36 UTC,
+  dikirim `Python-urllib` dari mesin penguji. Keduanya bukan bagian uji beban.
 
-Mengikuti aturan desain, 429 tetap dikeluarkan dari waktu respons dan tingkat error. Akibatnya p95 di *peak-5* dan
-*peak-6* tidak mencerminkan permintaan yang ditolak; karena itulah porsi 429 dipakai sebagai kondisi berhenti dan
-dilaporkan terpisah.
+Mengikuti aturan desain, 429 dikeluarkan dari waktu respons dan tingkat error. Penolakan karena server penuh sangat
+berbeda dari penolakan *rate limiter*, jadi bagian 5 juga memberi penilaian bila 429 ini dihitung sebagai kegagalan.
+Porsi 429 juga dipakai sebagai kondisi berhenti.
 
 ## 4. Kontras *warm-up* (cold vs normal)
 
@@ -141,6 +160,12 @@ Urutannya di log `cache-api`:
 |---|---:|---:|---:|---|
 | cold | 0,18 s | 4,79 s | 6,95 s | ±20 s pertama dilayani lewat basis data; permintaan pertama 1,3–4,8 s |
 | normal | 0,15 s | 1,44 s | 2,63 s | semua dari memori |
+| normal, hanya pasangan `trained-range` | 0,14 s | 0,42 s | 0,76 s | sebanding dengan *cold* |
+
+**Perbandingan ini tidak setara.** Fase *cold* hanya berisi pasangan `trained-range` (61 permintaan pertama urutan
+file), sedangkan *normal* berisi 100 pasangan `longer-trips` (3–8 km) dari 601. Pada kelompok pasangan yang sama, p95
+*normal* adalah 0,42 s, jadi efek *warm-up* justru lebih besar daripada yang tampak di baris kedua. Alat uji kini
+mengacak urutan pasangan, sehingga semua fase berisi campuran yang serupa.
 
 Selama pemanasan tidak ada `route_busy` maupun `cache_unavailable`: pembatas jalur cadangan dari PR #135 tidak
 sampai menolak permintaan.
@@ -150,14 +175,25 @@ juga tanpa `route_busy`. Memori `cache-api` maksimal 28 % dari 4 GiB.
 
 ## 5. Hasil per profil terhadap EDO-02 dan EDO-03
 
-| Profil | Permintaan | p95 | Error | EDO-02 | EDO-03 |
-|---|---:|---:|---:|---|---|
-| normal (1 req/s) | 601 | 1,44 s | 0 % | **lulus** | **lulus** |
-| puncak awal, *peak-1* (2 req/s) | 240 | 15,64 s | 0 % | lulus | lulus |
-| semua tahap *peak-1* sampai *peak-5* | 3.010 | ≤ 38,6 s | 0 % | lulus | lulus |
+EDO-03 dinilai dua cara:
+- **Definisi desain:** 5xx + *timeout*, dibagi semua permintaan. 429 dikeluarkan.
+- **429 dihitung sebagai kegagalan:** (5xx + *timeout* + 429 dari Cloud Run), dibagi semua permintaan.
 
-Ambang desain lulus di semua tahap sampai kapasitas maksimum. Namun **pengalaman pengguna sudah menurun sejak
-2 req/s**:
+| Tahap | Laju | p95 | 5xx + *timeout* | + 429 Cloud Run | EDO-02 | EDO-03, definisi desain | EDO-03, 429 dihitung |
+|---|---:|---:|---:|---:|---|---|---|
+| normal | 1 req/s | 1,44 s | 0 % | 0 % | **lulus** | **lulus** | **lulus** |
+| peak-1 | 2 req/s | 15,64 s | 0 % | 0 % | lulus | lulus | lulus |
+| peak-2 | 3 req/s | 29,07 s | 0 % | 0 % | lulus | lulus | lulus |
+| peak-3 | 4,5 req/s | 35,29 s | 0 % | 0 % | lulus | lulus | lulus |
+| peak-4 | 6,75 req/s | 38,62 s | 0 % | 1,06 % | lulus | lulus | **gagal** |
+| peak-5 | 10,1 req/s | 34,84 s | 0 % | 3,9 % | lulus | lulus | **gagal** |
+| peak-6 | 15,2 req/s | 36,91 s | 0 % | 34,9 % | lulus | lulus | **gagal** (uji berhenti) |
+
+Menurut definisi desain, ambang lulus di semua tahap. Bila penolakan karena server penuh dihitung sebagai kegagalan,
+tahap terakhir yang lulus adalah *peak-3* (4,5 req/s). p95 di *peak-4* sampai *peak-6* juga tidak mencakup permintaan
+yang ditolak.
+
+Terlepas dari ambang, **pengalaman pengguna sudah menurun sejak 2 req/s**:
 - **Mulai 2 req/s, p95 15–39 s.** Pasangan `longer-trips-test-*` (3–8 km) datang berurutan dalam set uji, sehingga
   rute jauh menumpuk dan waktu tunggunya terus naik selama blok itu, misalnya dari 4 s ke 17 s di *peak-1*.
 - **Mulai 6,75 req/s, p50 sekitar 18 s.** Separuh permintaan menunggu sekitar 18 s, termasuk rute pendek.
@@ -201,8 +237,28 @@ Penyebabnya alat uji, bukan sistem:
 
 ## 7. Uji tekanan: kapasitas dan komponen yang pertama menurun
 
-**Kapasitas maksimum: 10,1 req/s** (*peak-5*). Uji berhenti di *peak-6* (15,2 req/s) karena 34,9 % permintaan
-ditolak 429.
+**Kapasitas.** Uji berhenti di *peak-6* (15,2 req/s) karena 34,9 % permintaan ditolak 429. Menurut aturan skrip,
+kapasitas maksimum adalah tahap terakhir tanpa alasan berhenti, yaitu *peak-5* (10,1 req/s; `max_capacity_rps` di
+`report.json`). Data per permintaan menunjukkan angka itu terlalu tinggi:
+
+| Tahap | Laju datang (120 s pertama) | Rute 200 per detik (selama tahap berlangsung) | Masih menunggu pada detik 30 / 60 / 90 / 119 |
+|---|---:|---:|---|
+| peak-3 | 4,2 /s | 3,2 /s (152 s) | 1 / 64 / 100 / 45 |
+| peak-4 | 6,3 /s | 5,2 /s (140 s) | 3 / 158 / 129 / 70 |
+| peak-5 | 9,8 /s | 7,6 /s (144 s) | 97 / 185 / 210 / 208 |
+| peak-6 | 15,1 /s | 8,0 /s (144 s) | 242 / 290 / 203 / 160 |
+
+- **Di *peak-5*, antrean terus tumbuh.** Permintaan datang ±9,8 per detik tetapi rute sukses hanya 7,5–7,7 per detik,
+  dan antrean tertahan di ±210 sampai akhir tahap. Tahap 2 menit terlalu pendek untuk membuat waktu tunggu melewati
+  60 s; dengan tahap lebih panjang, *peak-5* kemungkinan gagal EDO-02.
+- **Di *peak-6*, antrean tidak tumbuh lagi** karena Cloud Run mulai menolak 34,9 % permintaan.
+- **Batas atas jawaban sistem: ±7,5–8,5 rute per detik.**
+- **Laju tertinggi yang antreannya surut kembali:** *peak-4*, 6,75 req/s. Antreannya 158 → 129 → 70 menjelang akhir
+  tahap.
+- **Bila 429 dihitung sebagai kegagalan:** *peak-3*, 4,5 req/s (bagian 5).
+
+Kolom "Masih menunggu" dihitung dari `*.jsonl.gz`: waktu kirim adalah `t − ms`, dan permintaan dihitung menunggu bila
+sudah dikirim tetapi belum selesai pada detik itu.
 
 **Komponen yang pertama menurun: `cache-api` saat menghitung rute.** Kegagalan yang terlihat (429) terjadi di
 `gateway`, tetapi itu akibat, bukan penyebab. Metrik per menit di
@@ -216,11 +272,11 @@ ditolak 429.
 | CPU p99 `gateway` | 0,01 | 0,01 | 0,02 | 0,02 | 0,02 | 0,02 |
 | CPU Cloud SQL | ≤ 0,23 | 0,10–0,11 | 0,10 | 0,11–0,30 | 0,11–0,30 | 0,11 |
 | Koneksi Cloud SQL | ≤ 13 | 4–12 | 8–12 | 12–22 | 22 | 22 |
-| Rute 200 per detik | 0,97 | 1,9–2,8 | 4,1 | 6,1 | 9,1 | 9,6 |
+| Rute 200 per detik, selama tahap berlangsung | 0,97 | 1,75–2,76 | 3,21 | 5,17 | 7,56 | 8,00 |
 
 **Rantainya:**
-1. **Throughput `cache-api` mentok.** Rute sukses naik sampai ±9–10 per detik, lalu tidak naik lagi meskipun laju
-   permintaan naik 1,5×: *peak-5* 9,1/s, *peak-6* 9,6/s. Dengan 2 instance, CPU p99 `cache-api` tertahan di sekitar
+1. **Throughput `cache-api` mentok.** Rute sukses naik sampai ±7,5–8,5 per detik, lalu tidak naik lagi meskipun laju
+   permintaan naik 1,5×: *peak-5* 7,6/s, *peak-6* 8,0/s. Dengan 2 instance, CPU p99 `cache-api` tertahan di sekitar
    **0,5 dari 2 vCPU**, kira-kira satu inti per instance. **Dugaan yang belum dibuktikan dengan profiling:**
    perhitungan rute A\* di Python terikat GIL, sehingga satu instance tidak bisa memakai kedua vCPU-nya.
 2. **Rute jauh paling terasa.** Pasangan `longer-trips-test-*` datang berurutan dan masing-masing butuh beberapa
@@ -241,7 +297,7 @@ ditolak 429.
 | Fase *normal* (1 req/s) | 682 permintaan, p95 28,7 s, **error 4,1 %**: gagal EDO-03 | 601 permintaan, p95 1,44 s, **error 0 %**: lulus |
 | Rute jauh di 1 req/s | menghabiskan pool koneksi Cloud SQL, 503 | dari memori, tanpa error |
 | *cold* | tidak terukur (layanan hangat) | p95 4,79 s, pemuatan memori 12,5 s + ±4 s |
-| Beban puncak / tekanan | tidak dijalankan | sampai 15,2 req/s, kapasitas 10,1 req/s |
+| Beban puncak / tekanan | tidak dijalankan | sampai 15,2 req/s; menjawab paling banyak ±7,5–8,5 req/s; antrean surut sampai 6,75 req/s |
 | Komponen pertama menurun | Cloud SQL (kueri lambat, pool habis) | `cache-api` (perhitungan rute, ±1 inti per instance) |
 | 429 | hanya dari *rate limiter* (cek prasyarat) | dari Cloud Run saat `gateway` penuh, mulai 6,75 req/s |
 
@@ -252,9 +308,9 @@ ditolak 429.
 | Skenario, konfigurasi, dan environment | terdokumentasi (bagian 1) |
 | Laju request dan jumlah profil beban | terdokumentasi (bagian 2); 3 profil: *cold*, *normal*, *peak* bertahap |
 | Pemanasan atau kontras *warm-up* | terukur: *cold* p95 4,79 s vs *normal* 1,44 s (bagian 4) |
-| p95 dan tingkat error terhadap target desain | *normal* dan semua tahap sampai 10,1 req/s lulus EDO-02 dan EDO-03 (bagian 5); *normal* < 1.000 permintaan (bagian 2) |
+| p95 dan tingkat error terhadap target desain | *normal* lulus EDO-02 dan EDO-03. Bila 429 dihitung sebagai kegagalan, tahap terakhir yang lulus adalah 4,5 req/s; menurut definisi desain, semua tahap lulus (bagian 5). *normal* < 1.000 permintaan (bagian 2). |
 | Respons yang dihitung | terdokumentasi (bagian 3), termasuk asal 429 |
-| Uji tekanan bertahap sampai ada komponen yang menurun | kapasitas 10,1 req/s; `cache-api` pertama menurun, terlihat sebagai 429 di `gateway` (bagian 7) |
+| Uji tekanan bertahap sampai ada komponen yang menurun | sistem menjawab paling banyak ±7,5–8,5 req/s, dan antrean surut sampai 6,75 req/s. `cache-api` pertama menurun, terlihat sebagai 429 di `gateway` (bagian 7). |
 
 Semua butir terpenuhi, dengan catatan penyimpangan jumlah permintaan di bagian 2.
 
@@ -268,8 +324,15 @@ Semua butir terpenuhi, dengan catatan penyimpangan jumlah permintaan di bagian 2
 - **Jumlah permintaan.**
   - *normal* hanya 601 permintaan dan *peak-1* 240, di bawah 1.000 yang diminta desain.
   - Laju yang tercapai 3–7 % di bawah rencana pada *peak-2* sampai *peak-5* (bagian 2).
+  - k6 tidak menyimpan jumlah iterasi yang dijatuhkan (`dropped_iterations`). Alat uji kini memulai semua VU sebelum
+    tahap dan menyimpan jumlah itu di file meta.
 - **Urutan pasangan uji adalah kasus terburuk.** Rute jauh datang berurutan dalam blok; lalu lintas nyata yang lebih
   tercampur kemungkinan memberi p95 lebih rendah di laju yang sama.
+- **Satu alpha per pasangan.** Alpha berulang setiap 5 permintaan dan daftar pasangan setiap 250, sehingga setiap
+  pasangan selalu mendapat alpha yang sama: hanya 250 dari 1.250 kombinasi yang diuji. Alat uji kini menggeser alpha
+  setiap putaran.
+- **Tahap 2 menit terlalu pendek** untuk menunjukkan kapasitas yang bisa dipertahankan: antrean *peak-5* masih tumbuh
+  saat tahap berakhir (bagian 7).
 - ***peak-3* diulang setelah jeda.** Pengulangan dari *peak-3* berjalan setelah jeda ±7,5 menit (bagian 5.1), bukan
   langsung setelah *peak-2*.
 - **Penyebab di `cache-api` masih dugaan.** Penyebab throughput `cache-api` (GIL) dan penskalaan yang terlambat belum
@@ -285,8 +348,11 @@ Semua butir terpenuhi, dengan catatan penyimpangan jumlah permintaan di bagian 2
    tambahan datang sebelum antrean terbentuk. Ini perubahan konfigurasi GCP dan perlu persetujuan pemilik layanan.
 3. **Konkurensi `gateway`.** Selaraskan konkurensi `gateway` (80 × 2) dengan kapasitas `cache-api`. Menolak lebih
    awal dengan pesan yang jelas lebih baik daripada permintaan menunggu 18–40 s.
-4. **Acak urutan pasangan di `route_load.js`** pada uji berikutnya, atau laporkan keduanya (berurutan dan acak).
+4. **Urutan pasangan sudah diacak** di `route_load.js` (bawaan sejak revisi ini). Uji berikutnya sebaiknya
+   melaporkan juga urutan file (`PAIR_ORDER=file`) agar bisa dibandingkan dengan versi 1 dan 2.
 5. **Uji ulang dengan *normal* ≥ 1.000 permintaan** (≥ 17 menit) bila hasilnya dipakai untuk klaim desain.
+6. **Tahan laju di sekitar 6,75–8 req/s minimal 5–10 menit** untuk memastikan kapasitas yang bisa dipertahankan,
+   karena tahap 2 menit tidak cukup (bagian 7).
 
 ## Reproduksi
 
@@ -302,4 +368,30 @@ python3 tests/load/results/20261202T033013Z/server_evidence.py tests/load/result
 
 `continue_peak.py` di folder hasil adalah skrip yang dipakai untuk melanjutkan tahap *peak* setelah artefak di
 bagian 5.1. Perintah kedua dan ketiga membaca Cloud Logging dan Cloud Monitoring (log disimpan 30 hari, metrik 6
-minggu).
+minggu). Sejak revisi ini, `analyze` mempertahankan angka server yang tersimpan di `report.json` bila pembacaan gagal,
+dan `server_evidence.py` berhenti dengan pesan galat.
+
+**Alat uji sudah berubah setelah uji ini** (revisi review PR #134): urutan pasangan diacak, alpha digeser setiap
+putaran, semua VU dimulai sebelum tahap, dan uji berhenti setelah *normal* yang gagal. Untuk mengulang uji ini persis,
+pakai `route_load.js` dan `run_load.py` dari commit `b74debd`.
+
+## Riwayat revisi
+
+| Tanggal | Perubahan |
+|---|---|
+| 2 Desember 2026 | Versi awal (commit `b74debd`). |
+| 2 Desember 2026 | Revisi setelah review PR #134. Data uji dan hasil mentah tidak berubah. Detailnya di bawah tabel. |
+
+**Isi revisi 2 Desember:**
+- **Kapasitas.** "Kapasitas maksimum 10,1 req/s" diganti: sistem menjawab paling banyak ±7,5–8,5 req/s, antrean
+  surut sampai 6,75 req/s, dan tahap terakhir yang lulus bila 429 dihitung sebagai kegagalan adalah 4,5 req/s
+  (bagian 7 dan 5).
+- **Throughput.** Rute sukses per detik kini dibagi lama tahap sebenarnya (140–152 s), bukan 120 s. *peak-5*
+  menjadi 7,6, bukan 9,1.
+- **429.** 690 dari Cloud Run, bukan 708; 18 sisanya dari cek prasyarat (bagian 3).
+- **"Tanpa error".** Diganti "tanpa 5xx atau *timeout*", dan bagian 5 kini memberi penilaian bila 429 dihitung
+  sebagai kegagalan.
+- **Catatan baru.**
+  - Perbandingan *cold* dan *normal* yang tidak setara (bagian 4).
+  - Satu alpha per pasangan dan `dropped_iterations` yang tidak tersimpan (bagian 10).
+- **`report.md` di folder hasil.** Baris *peak-6* kini menampilkan alasan berhenti, bukan "lulus".
