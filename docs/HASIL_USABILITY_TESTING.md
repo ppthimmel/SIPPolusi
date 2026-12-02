@@ -40,6 +40,11 @@ menetapkan tampilan ponsel sebagai antarmuka utama, skenario asal dan tujuan
 yang ditentukan peneliti, serta instruksi tanpa demonstrasi penyelesaian.
 Identitas responden dan jawaban individual tidak disalin ke laporan ini.
 
+**Tampilan yang dipakai.** Menurut moderator sesi (RunningPie; dicatat di
+[review PR #136](https://github.com/ppthimmel/SIPPolusi/pull/136)), 3 peserta memakai
+tampilan desktop dan 1 peserta memakai tampilan ponsel, berbeda dari protokol yang
+menetapkan ponsel sebagai antarmuka utama.
+
 Protokol merencanakan versi frontend, model, jaringan jalan, dan konfigurasi yang sama
 di seluruh sesi. Nomor versi atau commit aktual untuk sesi tidak tercatat dalam
 bukti yang tersedia di laporan ini, sehingga kesamaan versi belum dapat diverifikasi.
@@ -136,6 +141,27 @@ pergantian solver yang direncanakan dalam prosedur. Riwayat tersebut belum
 memastikan waktu pengambilan kedua tangkapan layar atau membuktikan bahwa Data
 Worker dijeda dan `ROUTE_SOLVER_FALLBACK=none` diterapkan saat pengambilan.
 Kesetaraan data polusi dan konfigurasi tersebut masih perlu diverifikasi.
+
+Menurut moderator sesi (RunningPie; dicatat di
+[review PR #136](https://github.com/ppthimmel/SIPPolusi/pull/136)), tangkapan layar MORL berasal dari paket yang dibekukan di GCP, yaitu *fixed-preference set*
+(`morl-route-policy:1`, `multi-policy-bike-v1` pada
+[manifest rilis](devops/freeze/release-manifest.md)). Laporan Tahap 4 masih menyebut policy
+terskalarisasi.
+
+Kedua tangkapan layar menunjukkan perjalanan sepeda dari Monumen Nasional ke Stasiun LRT
+Halim. Angka berikut terbaca pada gambar:
+
+| Rute | Waktu | Jarak | Paparan (indeks·menit) | Selisih paparan dan waktu terhadap rute tercepat |
+|---|---:|---:|---:|---|
+| WAS, rendah paparan | 63 menit | 15,8 km | 149,1 | −2,6%, 8 menit lebih lama |
+| MORL, rendah paparan | 62 menit | 15,7 km | 152,3 | −0,4%, 7 menit lebih lama |
+| Rute tercepat (sama pada kedua gambar) | 55 menit | 13,9 km | 153,0 | — |
+
+Selisih −0,4% adalah angka pada gambar. Dari paparan yang sudah dibulatkan (152,3 dan
+153,0) hasilnya 0,46%; selisih sebelum pembulatan dapat berada di antara 0,39% dan 0,52%.
+
+Rute tercepat dan paparannya sama pada kedua gambar. Ini sesuai dengan data polusi yang
+sama, tetapi bukan bukti bahwa seluruh konfigurasinya sama.
 
 | Penilaian | WAS | MORL |
 |---|---:|---:|

@@ -4,6 +4,9 @@ Protokol evaluasi model *spatial downscaling* PM2.5 dan NO2 (Dokumen Desain subb
 Dataset versi **ds-v0.3.0** adalah basis evaluasi untuk seluruh baseline dan model berikut sampai versi baru
 dibekukan.
 
+**Target (Dokumen Desain, Tabel 5.1).** EAI-01: R² ≥ 0,60 dan RMSE minimal 10% lebih rendah daripada baseline pada
+data uji. EAI-02: R² ≥ 0,50 pada lokasi yang tidak digunakan dalam pelatihan.
+
 ## Dataset basis
 
 | Butir | Nilai |
