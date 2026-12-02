@@ -23,13 +23,14 @@ class SolverSettings(BaseSettings):
         populate_by_name=True,
     )
 
+    # weighted (default): weighted A* on the MORL objective (alpha*T/T_ref + beta*E/E_ref), in this
+    #   process and deterministic; the Frontend asks it for alpha 0 and 0.5 and shows the fastest
+    #   route (alpha 1) next to them as the three route options.
     # mock: deterministic, no AI service needed.
     # baseline: fastest route with the A* of route_model (TI-AI-07), in this process.
-    # weighted: weighted A* on the MORL objective (alpha*T/T_ref + beta*E/E_ref), the deterministic
-    #   comparator for MORL (Subbab 5.5, C0).
     # http: the Multi-Objective Route Model service (IRouteSolve, POST /internal/v1/solve).
     # morl: the registered MORL policy package loaded into this process (TI-SE-07b, solver.morl).
-    provider: Provider = "mock"
+    provider: Provider = "weighted"
     url: str | None = Field(None, description="Base URL of the Route Model service, for provider=http")
 
     # provider=morl: which registered version, and where it comes from. The registry is reached

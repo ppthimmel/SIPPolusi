@@ -49,7 +49,7 @@ def test_plan_returns_valid_geojson_mapped_to_graph_edges(client_with, osm_repo)
     assert rec["geometry"]["coordinates"][0] == [origin.lon, origin.lat]
     meta = fc["metadata"]
     assert meta["request_id"] == "geo-1" and meta["route_source"] == "policy" and meta["fallback_reason"] is None
-    assert meta["model_version"]["route_policy"] == "mock-1" and meta["disclaimer"]
+    assert meta["model_version"]["route_policy"] == "weighted-astar-1" and meta["disclaimer"]  # default provider
     assert meta["estimation"] == {"source": "idw", "fallback_pollutants": [], "pollutant_sources": {}}
 
 

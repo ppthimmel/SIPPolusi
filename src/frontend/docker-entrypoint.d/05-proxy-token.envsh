@@ -1,0 +1,14 @@
+#!/bin/sh
+# Sourced by the nginx image entrypoint before the template is rendered. GATEWAY_PROXY_TOKEN goes into an NGINX
+# string, so a secret version stored with a trailing newline must not break the config; anything but letters and
+# digits (the gateway accepts nothing else) is dropped with a warning, never printed.
+GATEWAY_PROXY_TOKEN=$(printf '%s' "${GATEWAY_PROXY_TOKEN:-}" | tr -d '\r\n')
+case "$GATEWAY_PROXY_TOKEN" in
+    *[!A-Za-z0-9]* ) echo "frontend: GATEWAY_PROXY_TOKEN must be letters and digits; not sent (value not shown)" >&2
+                     GATEWAY_PROXY_TOKEN="" ;;
+esac
+case "${FRONTEND_CLIENT_ADDRESS_HEADER:-}" in
+    X-Forwarded-For|X-Real-IP ) ;;
+    * ) echo "frontend: FRONTEND_CLIENT_ADDRESS_HEADER must be X-Forwarded-For or X-Real-IP" >&2; exit 1 ;;
+esac
+export GATEWAY_PROXY_TOKEN

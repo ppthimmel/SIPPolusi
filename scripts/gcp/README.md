@@ -16,6 +16,7 @@ ds-v0.3.0, sejak 19 November 2026) dan NO₂ `spatial-downscaling-no2:2` (XGBoos
 | `model-registry` (MLflow) | Cloud Run | **internal** (tanpa autentikasi; jangan dibuka) | https://model-registry-87531247158.asia-southeast2.run.app |
 | `data-worker` | Cloud Run Job | Cloud Scheduler `data-worker-hourly`, `15 * * * *` UTC | |
 | `model-register` | Cloud Run Job | manual (TI-DO-10b) | |
+| `model-training` | Cloud Run Job | Cloud Scheduler `model-training-monthly`, `40 19 1 * *` UTC (tanggal 2, 02.40 WIB), **dibuat PAUSED**; sampai alias `candidate` saja | |
 | `seed-graph`, `package-route` | Cloud Run Job | manual, sekali | `scripts/gcp/jobs/*.yaml` |
 | `sippolusi-db` | Cloud SQL PostgreSQL 18 + PostGIS, `db-g1-small` (sejak 1 Desember 2026; sebelumnya `db-f1-micro`), IP privat saja | | |
 | `sippolusi-mlflow-87531247158` | Cloud Storage | privat | artefak MLflow (`artifacts/`) |
@@ -148,6 +149,52 @@ Tanpa `alertmanager-config` alert hanya tampil di Grafana.
 3. Promosi (keputusan tim): `... --update-env-vars PROMOTE=<pm25|no2|route>:<versi>`.
 
 Variabel `--update-env-vars` hanya berlaku untuk eksekusi itu, jadi tidak ada nilai yang tertinggal.
+
+### Pelatihan terjadwal NO2
+
+Job `model-training` (`scripts/gcp/jobs/model-training.yaml`, image `data-worker`, perintah
+`python -m spatial_model.pipeline run`) memperpanjang dataset dengan data GCP terbaru, membangun snapshot `ds-auto-*`,
+melatih ulang XGBoost + koreksi IDW, mengevaluasi dengan LOSO terhadap IDW p=1 seluruh stasiun, dan bila lolos gerbang
+G1–G4 mendaftarkan model dengan alias **`candidate`**. Job ini **tidak pernah memindahkan `production`**; promosi tetap
+keputusan tim. Alur S0–S12, gerbang, dan format laporan: [`spatial_model/README.md`](../../src/data_worker/spatial_model/README.md#pelatihan-terjadwal).
+Tidak termasuk `all`: di-*deploy* dengan tangan, dan jadwalnya dibuat dalam keadaan jeda.
+
+Pemasangan (sekali, setelah image dengan kode ini di-*deploy* dari `dev`):
+
+```bash
+scripts/gcp/deploy.sh model-training            # gcloud run jobs replace; ulangi setelah image baru (:latest terkunci saat replace)
+gcloud run jobs add-iam-policy-binding model-training --region asia-southeast2   --member=serviceAccount:sippolusi-tools@sippolusi.iam.gserviceaccount.com --role=roles/run.invoker
+gcloud scheduler jobs create http model-training-monthly --location asia-southeast2   --schedule="40 19 1 * *" --time-zone="Etc/UTC" --attempt-deadline=180s --http-method=POST   --uri="https://run.googleapis.com/v2/projects/sippolusi/locations/asia-southeast2/jobs/model-training:run"   --oauth-service-account-email=sippolusi-tools@sippolusi.iam.gserviceaccount.com
+gcloud scheduler jobs pause model-training-monthly --location asia-southeast2    # langsung dijeda
+```
+
+Menit `:40` pada tanggal 1 (19.40 UTC) menghindari siklus Data Worker (menit `:15`). Jadwal baru diaktifkan setelah
+#33 selesai dan laporan final dikumpulkan (`resume` di tabel bawah).
+
+| Aksi | Perintah |
+|---|---|
+| Jalankan manual | `gcloud run jobs execute model-training --region asia-southeast2` |
+| Uji tanpa registrasi | `gcloud run jobs execute model-training --region asia-southeast2 --args=-m,spatial_model.pipeline,run,--root,/bucket/training,--dry-run` |
+| Uji dengan blok pendek | tambahkan `--test-days,3,--val-days,2,--min-train-days,5` ke argumen di atas |
+| Lihat hasil | `gs://sippolusi-seed-87531247158/training/runs/<run_id>/report.md` (dan `report.json`) |
+| Promosi kandidat (keputusan tim) | `gcloud run jobs execute model-register --region asia-southeast2 --update-env-vars PROMOTE=no2:<versi>` |
+| Kembali ke versi sebelumnya | `gcloud run jobs execute model-register --region asia-southeast2 --args=-m,spatial_model.training,promote,no2,<versi lama> --wait` |
+| Jeda atau aktifkan jadwal | `gcloud scheduler jobs pause\|resume model-training-monthly --location asia-southeast2` |
+
+Prosedur kembali ke versi lama diturunkan dari `spatial_model/artifacts/registry.py::promote`: ia memberi alias
+`production` ke versi terdaftar mana pun setelah memverifikasi dan memuat modelnya, tanpa syarat `candidate`. Jangan
+memakai `PROMOTE=` untuk itu: `promote_candidate` hanya menerima versi yang sedang menjadi `candidate`, dan
+`REGISTER_PREFIX` untuk paket yang sudah terdaftar tidak mengubah alias (`already_registered`). Prosedur ini belum
+dieksekusi di GCP.
+
+Sebelum promosi, tim membandingkan `report.md` kandidat dengan laporan versi `production` (dataset berbeda, jadi angka
+tidak setara langsung; yang dibandingkan adalah selisih masing-masing terhadap IDW pada dataset-nya).
+
+Masukan opsional di `gs://sippolusi-seed-87531247158/training/base/`: `railway-ground-truth-csv/` (dump CSV Railway,
+13 September–11 November) dan `dataset_processed/` (basis ds-v0.4.0). Tanpa keduanya job hanya memakai data GCP
+(sejak 15 November 2026), sehingga run terjadwal sebelum sekitar 2 Januari 2027 berakhir `insufficient_data`.
+Mengunggah keduanya bukan bagian dari job. Menurut kode `spku/`, tabel `ground_truth.observation` tidak dipangkas
+(tidak ada retensi atau `DELETE`/`TRUNCATE` pada tabel itu).
 
 ## Verifikasi (17 November 2026)
 

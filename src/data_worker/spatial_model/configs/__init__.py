@@ -4,6 +4,7 @@ Frozen snapshot configuration copies belong to their dataset and are never edite
 """
 import json
 import hashlib
+import re
 import tomllib
 from pathlib import Path
 
@@ -13,6 +14,15 @@ IDW_CONFIG = ROOT / "idw_baseline.toml"
 SNAPSHOT_CONFIG = ROOT / "ds-v0.3.0.toml"
 #: Snapshot versions the training, evaluation and bundle code accept (same layout and label rules).
 SUPPORTED_DATASETS = ("ds-v0.3.0", "ds-v0.4.0")
+#: Snapshots built by the scheduled training pipeline (spatial_model.pipeline): same layout and label rules as
+#: ds-v0.4.0, versioned by the end of their label range. Not a substitute for an official ds-vX snapshot.
+AUTO_DATASET = re.compile(r"^ds-auto-\d{8}$")
+
+
+def is_supported_dataset(version) -> bool:
+    return version in SUPPORTED_DATASETS or (isinstance(version, str) and bool(AUTO_DATASET.match(version)))
+
+
 #: Model families the serving path accepts per pollutant (bundles, registration and the Worker check this).
 SERVING_FAMILIES = {"pm25": ("stgnn",), "no2": ("lightgbm", "xgboost")}
 
@@ -20,8 +30,8 @@ SERVING_FAMILIES = {"pm25": ("stgnn",), "no2": ("lightgbm", "xgboost")}
 def snapshot_version(snapshot) -> str:
     """``version`` of a frozen snapshot; raises if it is not a supported dataset."""
     version = json.loads((Path(snapshot) / "manifest.json").read_text(encoding="utf-8"))["version"]
-    if version not in SUPPORTED_DATASETS:
-        raise ValueError(f"Unsupported dataset {version}; expected one of {SUPPORTED_DATASETS}")
+    if not is_supported_dataset(version):
+        raise ValueError(f"Unsupported dataset {version}; expected one of {SUPPORTED_DATASETS} or ds-auto-YYYYMMDD")
     return version
 
 

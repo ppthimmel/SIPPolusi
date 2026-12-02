@@ -9,6 +9,7 @@ VIIRS is not backfilled (needs EARTHDATA_TOKEN).
 
 Run from src/data_worker (or with it on PYTHONPATH):
   python backfill_features.py --start 2026-09-27T00:00Z --end 2026-11-19T12:00Z --out DIR [--all]
+  (``main(argv)`` is also called in-process by spatial_model.pipeline.)
 """
 from __future__ import annotations
 
@@ -205,19 +206,26 @@ GROUPS = {0: [("geoscf_ana", do_ana)], 1: [("geoscf_fcst", do_fcst)],
           2: [("open_meteo", do_weather), ("sentinel5p", do_s5p)], 3: [("landsat", do_landsat)]}
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", required=True)
     ap.add_argument("--end", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--group", type=int, default=None)
-    a = ap.parse_args()
+    ap.add_argument("--only", default=None,
+                    help="comma-separated source names (geoscf_ana, geoscf_fcst, open_meteo, sentinel5p, landsat) "
+                         "to run within the selected groups; lets a caller give each source its own --start "
+                         "(spatial_model.pipeline)")
+    a = ap.parse_args(argv)
+    only = set(a.only.split(",")) if a.only else None
     start, end, out = pd.Timestamp(a.start), pd.Timestamp(a.end), Path(a.out)
     groups = list(GROUPS) if a.all else [a.group if a.group is not None else int(os.environ.get("CLOUD_RUN_TASK_INDEX", 0))]
     status = 0
     for g in groups:
         for name, fn in GROUPS[g]:
+            if only is not None and name not in only:
+                continue
             t0 = time.time()
             log(f"start {name} {start} -> {end}")
             try:

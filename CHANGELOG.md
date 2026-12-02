@@ -16,6 +16,32 @@ juga dicatat di sini, lalu snapshot diperbarui:
 
 Format: `- YYYY-MM-DD — <PR atau perintah>: <apa yang berubah dan alasannya>. Snapshot: diperbarui/tidak perlu.`
 
+- 2026-12-01 — PR #132: `scripts/gcp/deploy.sh cache_api` memakai `ROUTE_SOLVER_PROVIDER=weighted` (A* berbobot di
+  proses Cache API), bukan `morl`. Bawaan `solver/config.py` dan `src/backend/osm/.env.example` ikut menjadi `weighted`.
+  - Alasan: model rute bawaan kini weighted A*. Frontend meminta dua rute per pencarian (α = 0 dan α = 0,5; rute
+    α = 1 adalah rute pembanding), dan weighted A* deterministik serta tidak bergantung pada registry model.
+  - `morl` tetap tersedia lewat variabel yang sama (lihat `docs/devops/recovery-runbook.md`). `MLFLOW_TRACKING_URI`
+    tetap di-*set*, jadi kembali ke `morl` cukup mengubah satu nilai.
+  - Berlaku pada *deploy* sesudah PR digabung. Snapshot: diperbarui sesudah *deploy* itu
+    (`python3 scripts/gcp/config_snapshot.py --write docs/devops/freeze/config-snapshot.json`); sampai saat itu
+    snapshot masih mencatat `morl`, yang memang masih berjalan.
+- 2026-12-01 — PR #131 (issue #111): alamat klien untuk *rate limiting* (PNF-05) di gateway dan frontend.
+  - Masalah: gateway mempercayai `X-Real-IP` dari siapa pun (`set_real_ip_from 0.0.0.0/0`). Di Cloud Run tidak ada
+    yang mengisi atau menghapus header itu. Akibatnya klien mana pun dapat mengambil *bucket* baru dengan mengirimnya:
+    15 permintaan rute serentak dengan `X-Real-IP` berbeda semuanya 200, padahal tanpa header 6 lolos dan 9 ditolak
+    429. Browser tanpa header pun memakai alamat proxy Google sebagai kuncinya, sehingga semua pengguna berbagi satu
+    *bucket* per instance gateway.
+  - Sekarang alamat klien adalah entri terakhir `X-Forwarded-For` (lewat `real_ip`; ditambahkan front end Cloud Run,
+    tidak dapat diubah klien), atau `X-Sippolusi-Client-IP` bila `X-Sippolusi-Proxy-Token` sama dengan
+    `GATEWAY_PROXY_TOKEN`. Frontend mengirim keduanya untuk browser. `X-Real-IP` tidak dibaca lagi di Cloud Run.
+  - Secret baru `gateway-proxy-token` untuk `gateway` dan `frontend`, dibuat oleh `deploy.sh app-setup` (sekali, admin,
+    sebelum *deploy*; dibuat 1 Desember). Versinya dipatok (`PROXY_TOKEN_VERSION=1` di `deploy.sh`) agar kedua layanan
+    selalu memegang token yang sama; rotasi di `src/gateway/README.md`. Token tidak diteruskan ke Cache API.
+  - Header alamat klien dapat diatur per platform (`GATEWAY_CLIENT_ADDRESS_HEADER`, `FRONTEND_CLIENT_ADDRESS_HEADER`):
+    `X-Forwarded-For` (bawaan, Cloud Run) atau `X-Real-IP` (Railway).
+  - Snapshot: perbarui setelah *deploy* (secret baru pada kedua layanan, tag dan digest image).
+- 2026-12-01, 11.06–11.21 UTC — *deploy* CI dari merge PR #130 (`3c2d708`): semua image aplikasi dibangun ulang, frontend
+  dengan `npm ci`. Menggantikan *deploy* `349f163` yang gagal. Snapshot: diperbarui bersama perbaikan gateway di atas.
 - 2026-12-01, 10.26–10.31 UTC — `gcloud sql instances patch sippolusi-db --tier=db-g1-small` (langsung di GCP, atas
   keputusan pemilik): Cloud SQL dari `db-f1-micro` (CPU bersama, 0,6 GB) ke `db-g1-small` (CPU bersama, 1,7 GB).
   - Alasan: memori basis data terus 100 %. Pada 10.03–10.05 UTC heatmap yang di-*zoom out* melewati
@@ -39,6 +65,17 @@ Format: `- YYYY-MM-DD — <PR atau perintah>: <apa yang berubah dan alasannya>. 
   - Dengan versi `package-lock.json`: `vitest` 212 lulus, `tsc --noEmit` bersih, `npm run build` berhasil.
   - Versi yang lebih baru dapat diambil dengan `npm update` lalu commit `package-lock.json`. Snapshot: perbarui
   setelah *deploy* CI dari merge PR ini (tag dan digest semua image aplikasi berganti).
+- 2026-12-01 — PR pelatihan terjadwal NO₂ (`spatial_model.pipeline`): menambah `scripts/gcp/jobs/model-training.yaml`
+  dan target `deploy.sh model-training` (tidak termasuk `all`), aturan alert `ModelTrainingFailed`, `ARG GIT_SHA` di
+  `src/data_worker/Dockerfile` dan `GIT_SHA=${{ github.sha }}` di build-args `deploy-gcp.yml` (supaya laporan dan bundle
+  mencatat commit; image tidak punya git). Alasan: pelatihan ulang NO₂ yang dulu manual (ds-v0.4.0) menjadi job bulanan
+  yang berhenti di alias `candidate`; promosi tetap keputusan tim.
+  - Tidak ada yang berubah di GCP oleh PR ini: job, Cloud Scheduler `model-training-monthly` (dibuat PAUSED), dan izin
+    `run.invoker` dibuat dengan tangan setelah merge (`scripts/gcp/README.md`, "Pelatihan terjadwal NO2") dan dicatat di
+    sini saat dikerjakan. Kode inferensi dan alias `production` tidak disentuh.
+  - Merge ke `dev` men-*deploy* image `data-worker` baru lewat CI. Jalur Data Worker yang ada tidak berubah perilakunya
+    (hanya `ds-auto-*` diterima sebagai versi dataset dan `git` yang tidak ada tidak lagi menggagalkan pembuatan snapshot).
+  - Snapshot: perbarui setelah job dan scheduler benar-benar dibuat di GCP.
 
 ## 1.0.0 — Pembekuan konfigurasi (1 Desember 2026)
 
