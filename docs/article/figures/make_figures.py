@@ -62,13 +62,13 @@ def route_tradeoff():
     with gzip.open(SCENARIOS, "rt", encoding="utf-8") as handle:
         records = [json.loads(line) for line in handle]
     series = [
-        ("optimal", "Exact weighted optimum", INK, "s", "--"),
+        ("optimal", "Exact optimum", INK, "s", "--"),
         ("regret_prior", "Regret prior (untrained)", AQUA, "^", "-"),
         ("scalarized", "Preference-conditioned policy", DEPLOYED, "o", "-"),
         ("fixed_preference_set", "Fixed-preference set", ORANGE, "D", "-"),
     ]
     # One column per kind of field, one row per measure; every panel is drawn against the preference alpha.
-    columns = [("real", "IDW fields"), ("perturbed", "perturbed fields (stress test)")]
+    columns = [("real", "IDW fields"), ("perturbed", "perturbed fields")]
     measures = [(1, "Exposure change", "Exposure change (%)"),
                 (0, "Added travel time", "Added time (%)")]
     fig, axes = plt.subplots(2, 2, figsize=(7.16, 3.0), sharex=True)
@@ -80,12 +80,15 @@ def route_tradeoff():
             ax.axhline(0, color=MUTED, lw=0.6, zorder=1)
             for method, label, color, marker, style in series:
                 alphas, curve = curves[method]
-                ax.plot(alphas, curve[:, index], color=color, ls=style, lw=1.3, marker=marker, ms=3.4,
-                        mec="white", mew=0.4, label=label, zorder=3)
+                exact = method == "optimal"  # on top, so the learned curves do not hide it
+                ax.plot(alphas, curve[:, index], color=color, ls=style, lw=1.5 if exact else 1.3, marker=marker,
+                        ms=2.9 if exact else 3.6, mec="white", mew=0.4, label=label, zorder=4 if exact else 3)
             ax.margins(x=0.03, y=0.12)
             ax.set_xticks(np.linspace(0, 1, 6))
             ax.yaxis.set_major_locator(plt.MaxNLocator(5))
-            ax.set_title(f"({'abcd'[2 * row + col]}) {measure}, {field_name}", loc="left", color=INK)
+            values = np.concatenate([curve[:, index] for _, curve in curves.values()])
+            low, high = (f"{v:.1f}".replace("-0.0", "0.0").replace("-", "\u2212") for v in (values.min(), values.max()))
+            ax.set_title(f"({'abcd'[2 * row + col]}) {measure}, {field_name} ({low} to {high}%)", loc="left", color=INK)
             if col == 0:
                 ax.set_ylabel(ylabel)
             if row == 1:
