@@ -16,7 +16,7 @@ juga dicatat di sini, lalu snapshot diperbarui:
 
 Format: `- YYYY-MM-DD — <PR atau perintah>: <apa yang berubah dan alasannya>. Snapshot: diperbarui/tidak perlu.`
 
-- 2026-12-02 — PR `perf/route-memory-cache` (issue #111): Cache API menyimpan graf jalan aktif dan bobot polusi
+- 2026-12-02 — PR #135 (issue #111): Cache API menyimpan graf jalan aktif dan bobot polusi
   window terbaru di memori. `POST /v1/routes` tidak lagi mengirim kueri bbox ke Cloud SQL per permintaan.
   - Alasan: uji beban 1 Desember gagal EDO-03 pada 1 req/s (4,1 % 503). Rute jauh yang berurutan masing-masing memegang
     sampai tiga koneksi selama 2–40 detik, sehingga pool habis. Detail dan verifikasi:
