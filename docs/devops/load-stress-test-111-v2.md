@@ -335,8 +335,8 @@ Semua butir terpenuhi, dengan catatan penyimpangan jumlah permintaan di bagian 2
 - **Satu alpha per pasangan.** Alpha berulang setiap 5 permintaan dan daftar pasangan setiap 250, sehingga setiap
   pasangan selalu mendapat alpha yang sama: hanya 250 dari 1.250 kombinasi yang diuji. Alat uji kini menggeser alpha
   setiap putaran.
-- **Tahap 2 menit terlalu pendek** untuk menunjukkan kapasitas yang bisa dipertahankan: antrean *peak-5* masih tumbuh
-  saat tahap berakhir (bagian 7).
+- **Tahap 2 menit terlalu pendek** untuk menunjukkan kapasitas yang bisa dipertahankan: antrean *peak-5* tumbuh lalu
+  tertahan di ±210 sampai tahap berakhir, dan antrean *peak-4* belum habis (bagian 7).
 - ***peak-3* diulang setelah jeda.** Pengulangan dari *peak-3* berjalan setelah jeda ±7,5 menit (bagian 5.1), bukan
   langsung setelah *peak-2*.
 - **Penyebab di `cache-api` masih dugaan.** Penyebab throughput `cache-api` (GIL) dan penskalaan yang terlambat belum
@@ -406,3 +406,4 @@ pakai `route_load.js` dan `run_load.py` dari commit `b74debd`.
   Antreannya menyusut tetapi belum habis, dan ada 8 penolakan 429, jadi laju ini belum terbukti bisa dipertahankan.
 - **Antrean *peak-5*.** Ditulis "tumbuh lalu tertahan di ±210", bukan "terus tumbuh".
 - **Istilah.** Permintaan yang tidak dikirim k6 disebut "permintaan yang tidak terkirim", bukan penolakan.
+- **Keterbatasan.** Kalimat tentang antrean *peak-5* di bagian 10 diselaraskan ("tertahan di ±210").
