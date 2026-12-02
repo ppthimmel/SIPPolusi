@@ -10,7 +10,8 @@ import pytest
 from osm import repository as repo_module
 from osm.city_graph import BoxIndex, CityGraph
 from osm.graph import assemble_road_graph
-from osm.memory_cache import BackgroundValue
+from osm.errors import CacheUnavailable
+from osm.memory_cache import BackgroundValue, RouteFallbackLimit, rss_mb
 from osm.models import BBox, Mode
 from osm.repository import OsmRepository
 
@@ -131,6 +132,8 @@ class FakeConnection:
         self.db.log.append(("execute", args))
 
     async def fetchrow(self, sql, *args):
+        if self.db.broken_schema:
+            raise RuntimeError('relation "osm.graph_version" does not exist')
         return dict(version=self.db.version, status="active", osm_timestamp=None, built_at=None,
                     node_count=None, edge_count=None)
 
@@ -147,6 +150,8 @@ class FakeConnection:
             self.db.log.append(("city edges", args))
             return edges
         self.db.log.append(("bbox read", args))
+        if self.db.gate is not None:
+            await self.db.gate.wait()
         bbox = BBox(*args[1:5])
         mode = Mode.BIKE if "bike_allowed\n" in sql.split("AND e.")[-1] else Mode.WALK
         node_rows, edge_rows = _database_rows(nodes, edges, bbox, mode)
@@ -159,6 +164,8 @@ class FakeDb:
         self.version = VERSION
         self.release = release
         self.fail = fail
+        self.gate: asyncio.Event | None = None  # holds bbox reads until set
+        self.broken_schema = False
 
     @asynccontextmanager
     async def connection(self):
@@ -242,3 +249,52 @@ async def test_background_value_retries_after_retry_s():
     value.request("k", working)
     await value.wait()
     assert value.get("k") == 42 and value.get("other") is None
+
+
+async def test_database_fallback_reads_are_capped_while_the_graph_loads():
+    """Review of #135: until the graph is in memory, route reads use the database (the path that ran
+    the pool dry in #111), so only route_fallback.slots of them run at once; the rest get route_busy."""
+    db = FakeDb(release=asyncio.Event())  # the city graph load never finishes in this test
+    db.gate = asyncio.Event()
+    repo = OsmRepository(db, version_cache_ttl_s=0, city_graph=True, route_fallback=RouteFallbackLimit(1, 0.05))
+    first = asyncio.create_task(repo.read_road_graph(BBOXES[1], Mode.WALK, include_geometry=False))
+    while db.count("bbox read") < 2:
+        await asyncio.sleep(0)
+    with pytest.raises(CacheUnavailable) as busy:
+        await repo.read_road_graph(BBOXES[1], Mode.WALK, include_geometry=False)
+    assert busy.value.reason == CacheUnavailable.ROUTE_BUSY and busy.value.status_code == 503
+    assert db.count("bbox read") == 2  # the refused read never touched the database
+    db.gate.set()
+    await first
+    db.release.set()
+    await repo.close()
+
+
+async def test_a_read_waiting_for_a_fallback_slot_is_served_from_memory_once_loaded():
+    db = FakeDb(release=asyncio.Event())
+    db.gate = asyncio.Event()
+    repo = OsmRepository(db, version_cache_ttl_s=0, city_graph=True, route_fallback=RouteFallbackLimit(1, 30))
+    first = asyncio.create_task(repo.read_road_graph(BBOXES[1], Mode.WALK, include_geometry=False))
+    while db.count("bbox read") < 2:
+        await asyncio.sleep(0)
+    waiting = asyncio.create_task(repo.read_road_graph(BBOXES[1], Mode.WALK, include_geometry=False))
+    await asyncio.sleep(0.01)
+    db.release.set()  # the graph finishes loading while the second read waits for the slot
+    await repo.city_graph.wait()
+    db.gate.set()
+    from_db, from_memory = await first, await waiting
+    assert db.count("bbox read") == 2  # the waiting read did not go to the database
+    assert sorted(from_memory.edges, key=lambda e: e.edge_id) == sorted(from_db.edges, key=lambda e: e.edge_id)
+
+
+async def test_start_up_warm_up_never_fails_on_an_untranslated_database_error():
+    db = FakeDb()
+    db.broken_schema = True  # e.g. UndefinedTableError while the schemas are being restored
+    repo = OsmRepository(db, version_cache_ttl_s=0, city_graph=True)
+    await repo.warm_city_graph()  # logged, not raised
+    assert not repo.city_graph.loading and db.count("city nodes") == 0
+
+
+def test_rss_is_reported_where_the_platform_has_it():
+    rss = rss_mb()
+    assert rss is None or rss > 0

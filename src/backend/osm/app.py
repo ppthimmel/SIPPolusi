@@ -46,6 +46,7 @@ from telemetry import install_request_observability
 from .config import OsmSettings, get_settings
 from .db import OsmDatabase
 from .errors import CacheUnavailable, install_error_handling
+from .memory_cache import RouteFallbackLimit
 from .repository import OsmRepository
 from .router import router
 from .schemas import HealthOut
@@ -62,11 +63,15 @@ async def osm_lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     db = OsmDatabase(settings)
     await db.start()
+    pollution_settings = get_pollution_settings()
+    # One limit for both route reads that fall back to the database (docs/devops/route-memory-cache.md).
+    route_fallback = (RouteFallbackLimit(settings.route_fallback_max_concurrency, settings.route_fallback_wait_s)
+                      if settings.city_graph_cache or pollution_settings.route_cache else None)
     osm_repository = OsmRepository(db, settings.version_cache_ttl_s, city_graph=settings.city_graph_cache,
-                                   city_graph_load_timeout_s=settings.city_graph_load_timeout_s)
+                                   city_graph_load_timeout_s=settings.city_graph_load_timeout_s,
+                                   route_fallback=route_fallback)
     app.state.osm_settings = settings
     app.state.osm_repository = osm_repository
-    pollution_settings = get_pollution_settings()
     pollution_repository = PollutionRepository(
         db, osm_repository, pollution_settings.stale_after_s,
         weights_work_mem=pollution_settings.weights_work_mem or None,
@@ -76,7 +81,8 @@ async def osm_lifespan(app: FastAPI) -> AsyncIterator[None]:
         provenance_statement_timeout_ms=pollution_settings.provenance_statement_timeout_ms,
         route_cache=pollution_settings.route_cache,
         latest_window_ttl_s=pollution_settings.latest_window_ttl_s,
-        window_load_timeout_s=pollution_settings.window_load_timeout_s)
+        window_load_timeout_s=pollution_settings.window_load_timeout_s,
+        route_fallback=route_fallback)
     app.state.pollution_repository = pollution_repository
     # Route data into memory in the background (docs/devops/route-memory-cache.md); requests read
     # the database until it is loaded, so start-up does not wait.

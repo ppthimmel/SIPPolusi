@@ -52,6 +52,12 @@ class OsmSettings(BaseSettings):
     city_graph_cache: bool = True
     # statement_timeout and client timeout of the whole-graph load.
     city_graph_load_timeout_s: float = Field(120.0, gt=0)
+    # While the route data is not in memory (start-up, a new instance under load, a new
+    # graph_version or window), at most this many route reads (subgraph: 2 connections,
+    # weights: 1) use the database at once, so the pool keeps connections for the loads,
+    # heatmaps and the rest. A read waits route_fallback_wait_s for a slot, then 503 route_busy.
+    route_fallback_max_concurrency: int = Field(3, ge=1)
+    route_fallback_wait_s: float = Field(5.0, ge=0)
 
     # snap_to_graph(max_distance_m=200) (Tabel 3.6).
     snap_max_distance_m: float = Field(200.0, gt=0)

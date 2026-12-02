@@ -7,6 +7,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from osm.errors import CacheUnavailable
+from osm.memory_cache import RouteFallbackLimit
 from osm.models import BBox, GraphVersion, Mode
 from pollution import repository as repo_module
 from pollution.models import EdgeWeight, WindowInfo
@@ -101,6 +103,8 @@ class FakeConnection:
         self.db.log.append(("execute", args))
 
     async def fetchrow(self, sql, *args):
+        if self.db.broken_schema:
+            raise RuntimeError('relation "pollution.pollution_window" does not exist')
         self.db.log.append(("latest window",))
         return vars_of(self.db.window)
 
@@ -118,6 +122,8 @@ class FakeConnection:
             self.db.log.append(("run metadata", tuple(args[0])))
             return [dict(metadata_id=i, model_metadata={"pm25": {"source": f"run-{i}"}}) for i in args[0]]
         self.db.log.append(("bbox read", args))
+        if self.db.gate is not None:
+            await self.db.gate.wait()
         bbox = BBox(*args[1:5])
         return [dict(r, time_window_start=W) for r in _rows() if r["min_lon"] is not None
                 and r["min_lon"] <= bbox.max_lon and r["max_lon"] >= bbox.min_lon] if args[0] == W else []
@@ -132,6 +138,8 @@ class FakeDb:
         self.log: list = []
         self.window = window()
         self.release = release
+        self.gate: asyncio.Event | None = None
+        self.broken_schema = False
 
     @asynccontextmanager
     async def connection(self):
@@ -199,3 +207,29 @@ async def test_window_and_run_metadata_are_read_once_with_the_route_cache():
     await plain.window_model_metadata(window())
     await plain.window_model_metadata(window())
     assert off.count("window metadata") == 2
+
+
+async def test_weight_reads_share_the_database_fallback_limit():
+    db = FakeDb(release=asyncio.Event())  # the window load never finishes in this test
+    db.gate = asyncio.Event()
+    repo = _repo(db, route_cache=True, route_fallback=RouteFallbackLimit(1, 0.05))
+    first = asyncio.create_task(repo.read_pollution_weight(BBOXES[1], lineage=False))
+    while db.count("bbox read") < 1:
+        await asyncio.sleep(0)
+    with pytest.raises(CacheUnavailable) as busy:
+        await repo.read_pollution_weight(BBOXES[1], lineage=False)
+    assert busy.value.reason == CacheUnavailable.ROUTE_BUSY
+    # Reads with lineage are not route reads and are not limited.
+    db.gate.set()
+    await repo.read_pollution_weight(BBOXES[1], lineage=True)
+    await first
+    db.release.set()
+    await repo.close()
+
+
+async def test_start_up_warm_up_never_fails_on_an_untranslated_database_error():
+    db = FakeDb()
+    db.broken_schema = True
+    repo = _repo(db, route_cache=True)
+    await repo.warm_route_cache()  # logged, not raised
+    assert not repo.route_weights.loading

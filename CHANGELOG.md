@@ -24,6 +24,9 @@ Format: `- YYYY-MM-DD — <PR atau perintah>: <apa yang berubah dan alasannya>. 
   - Variabel baru dengan bawaan menyala: `OSM_CITY_GRAPH_CACHE`, `OSM_CITY_GRAPH_LOAD_TIMEOUT_S`,
     `POLLUTION_ROUTE_CACHE`, `POLLUTION_LATEST_WINDOW_TTL_S` (30 s), `POLLUTION_WINDOW_LOAD_TIMEOUT_S`. `deploy.sh`
     tidak berubah. Mematikan cache: *set* kedua `*_CACHE=false` pada `cache-api`.
+  - Setelah review: selama data belum di memori, pembacaan rute lewat basis data dibatasi
+    `OSM_ROUTE_FALLBACK_MAX_CONCURRENCY` (3) dengan waktu tunggu `OSM_ROUTE_FALLBACK_WAIT_S` (5 s), lalu 503
+    `route_busy`. Pemanasan saat start-up tidak lagi dapat menggagalkan start-up.
   - Memori `cache-api` naik sekitar 300–400 MB per instance (batasnya 4 GiB).
   - Berlaku pada *deploy* sesudah PR digabung. Snapshot: tidak perlu untuk PR ini, karena konfigurasi Cloud Run tidak
     berubah.

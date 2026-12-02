@@ -16,11 +16,12 @@ import logging
 import time
 from collections import Counter
 from collections.abc import Callable
+from contextlib import nullcontext
 from datetime import datetime
 
 from osm.db import OsmDatabase
 from osm.errors import CacheUnavailable, NotFound
-from osm.memory_cache import BackgroundValue
+from osm.memory_cache import BackgroundValue, RouteFallbackLimit
 from osm.models import BBox, Mode
 from osm.repository import OsmRepository
 
@@ -210,12 +211,15 @@ class PollutionRepository:
         latest_window_ttl_s: float = 0.0,
         window_load_timeout_s: float = 120.0,
         window_retry_s: float = 60.0,
+        route_fallback: RouteFallbackLimit | None = None,
     ):
         """route_cache: keep the latest complete window's weights in memory and answer route reads
         (read_pollution_weight without lineage) from it once loaded, and remember each window's and
         each run's model_metadata (pollution.window_cache). latest_window_ttl_s: how long the latest
         complete window is reused before asking the database again (0 = every call). Both off by
-        default; the Cache API turns them on (POLLUTION_ROUTE_CACHE, POLLUTION_LATEST_WINDOW_TTL_S)."""
+        default; the Cache API turns them on (POLLUTION_ROUTE_CACHE, POLLUTION_LATEST_WINDOW_TTL_S).
+        route_fallback: caps the route weight reads that go to the database while the window is not
+        in memory; the same one as OsmRepository's, so both reads of a route share its slots."""
         self._db = db
         self._osm = osm
         self._stale_after_s = stale_after_s
@@ -231,6 +235,7 @@ class PollutionRepository:
         self._latest: tuple[float, WindowInfo] | None = None
         self._window_load_timeout_s = window_load_timeout_s
         self._route_cache = route_cache
+        self._route_fallback = route_fallback
         self._weights: BackgroundValue[WindowWeights] | None = (
             BackgroundValue("window weights", retry_s=window_retry_s) if route_cache else None)
         self._window_metadata: dict[tuple, dict] = {}
@@ -424,15 +429,24 @@ class PollutionRepository:
         """
         window = await self.resolve_window(time_window)
         version = (await self._osm.get_active_version()).version if graph_version == ACTIVE else graph_version
-        if self._weights is not None and not lineage:
-            cached = self._weights.get(window_key(window))
-            if cached is not None:
-                weights, excluded = await asyncio.to_thread(cached.read, bbox, version, mode)
-                stale, age = self.staleness(window)
-                return PollutionRead(window=window, graph_version=version, weights=weights,
-                                     data_stale=stale, age_s=age, excluded=excluded)
+        if self._weights is None or lineage:
+            return await self._read_weights_from_db(window, version, bbox, mode, lineage)
+        cached = self._weights.get(window_key(window))
+        if cached is None:
+            # Not in memory yet: read the database, at most route_fallback.slots route reads at once.
             if time_window == "latest":
                 self._request_window(window)
+            async with self._fallback_slot():
+                cached = self._weights.get(window_key(window))  # it may have loaded while this read waited
+                if cached is None:
+                    return await self._read_weights_from_db(window, version, bbox, mode, lineage)
+        weights, excluded = await asyncio.to_thread(cached.read, bbox, version, mode)
+        stale, age = self.staleness(window)
+        return PollutionRead(window=window, graph_version=version, weights=weights,
+                             data_stale=stale, age_s=age, excluded=excluded)
+
+    async def _read_weights_from_db(self, window: WindowInfo, version: str | None, bbox: BBox, mode: Mode | None,
+                                    lineage: bool) -> PollutionRead:
         sql = _SQL_WEIGHTS if lineage else _SQL_WEIGHTS_WITHOUT_LINEAGE
         async with self._db.connection() as conn:
             if self._weights_work_mem:
@@ -478,18 +492,22 @@ class PollutionRepository:
     def route_weights(self) -> BackgroundValue[WindowWeights] | None:
         return self._weights
 
+    def _fallback_slot(self):
+        return self._route_fallback.slot() if self._route_fallback is not None else nullcontext()
+
     def _request_window(self, window: WindowInfo) -> None:
         assert self._weights is not None
         self._weights.request(window_key(window), lambda: self._load_window(window))
 
     async def warm_route_cache(self) -> None:
-        """Start loading the latest complete window into memory (Cache API start-up). Does not wait."""
+        """Start loading the latest complete window into memory (Cache API start-up). Does not wait,
+        and never fails start-up: whatever goes wrong, routes read the database until it loads."""
         if self._weights is None:
             return
         try:
             window = await self.latest_complete_window()
-        except CacheUnavailable as exc:
-            logger.warning("window weights not loaded at start-up: %s", exc.message)
+        except Exception as exc:  # e.g. an untranslated asyncpg error while the schemas are being restored
+            logger.warning("window weights not loaded at start-up (%s: %s)", type(exc).__name__, exc)
             return
         if window is not None:
             self._request_window(window)
