@@ -15,9 +15,11 @@ import logging
 import time
 from collections.abc import Callable, Sequence
 
+from .city_graph import CityGraph
 from .db import OsmDatabase
 from .errors import CacheUnavailable
 from .graph import assemble_road_graph
+from .memory_cache import BackgroundValue
 from .models import (
     BBox,
     EdgeDetail,
@@ -71,6 +73,24 @@ SELECT n.node_id, ST_X(n.geom) AS lon, ST_Y(n.geom) AS lat, n.tags
 FROM osm.road_node n
 WHERE n.graph_version = $1
   AND n.node_id IN (SELECT u FROM e UNION SELECT v FROM e)
+"""
+
+# The whole graph_version, for the in-memory city graph (osm.city_graph): the columns of
+# _SQL_GRAPH_EDGES and _SQL_GRAPH_NODES without the bbox, plus each edge's extent.
+_SQL_CITY_EDGES = """
+SELECT e.edge_id, e.u, e.v, round(e.length_m::numeric, 2)::float8 AS length_m, e.highway, e.name, e.oneway,
+       e.walk_allowed, e.bike_allowed, e.osm_way_id,
+       (e.geom IS NOT NULL AND ST_NPoints(e.geom) >= 2) AS has_geometry,
+       ST_XMin(e.geom) AS min_lon, ST_YMin(e.geom) AS min_lat, ST_XMax(e.geom) AS max_lon, ST_YMax(e.geom) AS max_lat
+FROM osm.road_edge e
+WHERE e.graph_version = $1
+ORDER BY e.edge_id
+"""
+
+_SQL_CITY_NODES = """
+SELECT n.node_id, ST_X(n.geom) AS lon, ST_Y(n.geom) AS lat, n.tags
+FROM osm.road_node n
+WHERE n.graph_version = $1
 """
 
 _POINT = "ST_SetSRID(ST_MakePoint($1, $2), 4326)"
@@ -205,13 +225,23 @@ class OsmRepository:
         db: OsmDatabase,
         version_cache_ttl_s: float = 60.0,
         clock: Callable[[], float] = time.monotonic,
+        *,
+        city_graph: bool = False,
+        city_graph_load_timeout_s: float = 120.0,
+        city_graph_retry_s: float = 60.0,
     ):
+        """city_graph: keep the active graph_version in memory and serve route subgraphs
+        (read_road_graph without geometry) from it once loaded (osm.city_graph). Off by
+        default; the Cache API turns it on (OSM_CITY_GRAPH_CACHE)."""
         self._db = db
         self._ttl = version_cache_ttl_s
         self._clock = clock
         self._version: GraphVersion | None = None
         self._version_fetched_at = 0.0
         self._version_lock = asyncio.Lock()
+        self._city_load_timeout_s = city_graph_load_timeout_s
+        self._city: BackgroundValue[CityGraph] | None = (
+            BackgroundValue("city graph", retry_s=city_graph_retry_s) if city_graph else None)
 
     async def _fetch(self, sql: str, *args):
         async with self._db.connection() as conn:
@@ -252,6 +282,11 @@ class OsmRepository:
         validated by graph.assemble_road_graph; rejects are in graph.rejected.
         """
         version = (await self.get_active_version()).version
+        if self._city is not None and not include_geometry:
+            city = self._city.get(version)
+            if city is not None:
+                return await asyncio.to_thread(city.road_graph, bbox, mode)
+            self._request_city_graph(version)
         geometry = ",\n       ST_AsGeoJSON(e.geom, 6)::json -> 'coordinates' AS coordinates" if include_geometry else ""
         edges_sql = _SQL_GRAPH_EDGES.format(geometry=geometry, access=mode.access_column)
         nodes_sql = _SQL_GRAPH_NODES.format(access=mode.access_column)
@@ -268,6 +303,46 @@ class OsmRepository:
             mode.value, len(graph.nodes), len(graph.edges), (time.perf_counter() - started) * 1000,
         )
         return graph
+
+    # ------------------------------------------------------------ in-memory city graph
+
+    @property
+    def city_graph(self) -> BackgroundValue[CityGraph] | None:
+        return self._city
+
+    def _request_city_graph(self, version: str) -> None:
+        assert self._city is not None
+        self._city.request(version, lambda: self._load_city_graph(version))
+
+    async def warm_city_graph(self) -> None:
+        """Start loading the active graph_version into memory (Cache API start-up). Does not wait."""
+        if self._city is None:
+            return
+        try:
+            version = (await self.get_active_version()).version
+        except CacheUnavailable as exc:
+            logger.warning("city graph not loaded at start-up: %s", exc.message)
+            return
+        self._request_city_graph(version)
+
+    async def _load_city_graph(self, version: str) -> CityGraph:
+        """Read every node and edge of version in one read-only transaction and build the city graph.
+
+        The transaction has its own statement_timeout (the pool's 1.5 s is for request-sized reads)
+        and the fetches their own client timeout, both city_graph_load_timeout_s."""
+        timeout_s = self._city_load_timeout_s
+        async with self._db.connection() as conn:
+            async with conn.transaction(readonly=True):
+                await conn.execute("SELECT set_config('statement_timeout', $1, true)", str(int(timeout_s * 1000)))
+                node_rows = await conn.fetch(_SQL_CITY_NODES, version, timeout=timeout_s)
+                edge_rows = await conn.fetch(_SQL_CITY_EDGES, version, timeout=timeout_s)
+        city = await asyncio.to_thread(CityGraph.build, version, node_rows, edge_rows)
+        logger.info("city graph %s: %d nodes, %d edges", version, len(node_rows), len(edge_rows))
+        return city
+
+    async def close(self) -> None:
+        if self._city is not None:
+            await self._city.close()
 
     async def find_nearest_node(self, point: Point, mode: Mode, max_distance_m: float) -> NearestNode | None:
         """Closest node usable by mode within max_distance_m (handoff 9.2)."""

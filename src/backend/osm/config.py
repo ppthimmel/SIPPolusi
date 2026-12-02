@@ -45,6 +45,13 @@ class OsmSettings(BaseSettings):
 
     # Active graph_version changes only on a weekly/manual import.
     version_cache_ttl_s: float = Field(60.0, ge=0)
+    # Route subgraphs from memory (issue #111, docs/devops/route-memory-cache.md): the active
+    # graph_version is loaded once (~300k nodes, ~370k edges, a few hundred MB) and every
+    # route's subgraph is cut from it instead of being read from the database. Until it is
+    # loaded (start-up, a new graph_version) routes read the database as before.
+    city_graph_cache: bool = True
+    # statement_timeout and client timeout of the whole-graph load.
+    city_graph_load_timeout_s: float = Field(120.0, gt=0)
 
     # snap_to_graph(max_distance_m=200) (Tabel 3.6).
     snap_max_distance_m: float = Field(200.0, gt=0)

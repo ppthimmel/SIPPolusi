@@ -62,17 +62,26 @@ async def osm_lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     db = OsmDatabase(settings)
     await db.start()
-    osm_repository = OsmRepository(db, settings.version_cache_ttl_s)
+    osm_repository = OsmRepository(db, settings.version_cache_ttl_s, city_graph=settings.city_graph_cache,
+                                   city_graph_load_timeout_s=settings.city_graph_load_timeout_s)
     app.state.osm_settings = settings
     app.state.osm_repository = osm_repository
     pollution_settings = get_pollution_settings()
-    app.state.pollution_repository = PollutionRepository(
+    pollution_repository = PollutionRepository(
         db, osm_repository, pollution_settings.stale_after_s,
         weights_work_mem=pollution_settings.weights_work_mem or None,
         surface_max_concurrency=pollution_settings.surface_max_concurrency,
         surface_wait_s=pollution_settings.surface_wait_s,
         surface_statement_timeout_ms=pollution_settings.surface_statement_timeout_ms,
-        provenance_statement_timeout_ms=pollution_settings.provenance_statement_timeout_ms)
+        provenance_statement_timeout_ms=pollution_settings.provenance_statement_timeout_ms,
+        route_cache=pollution_settings.route_cache,
+        latest_window_ttl_s=pollution_settings.latest_window_ttl_s,
+        window_load_timeout_s=pollution_settings.window_load_timeout_s)
+    app.state.pollution_repository = pollution_repository
+    # Route data into memory in the background (docs/devops/route-memory-cache.md); requests read
+    # the database until it is loaded, so start-up does not wait.
+    await osm_repository.warm_city_graph()
+    await pollution_repository.warm_route_cache()
     solver_settings = get_solver_settings()
     app.state.solver_settings = solver_settings
     app.state.route_solver = make_solver(solver_settings)
@@ -82,6 +91,8 @@ async def osm_lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
     finally:
         await _close_solver(app.state.route_solver)
+        await pollution_repository.close()
+        await osm_repository.close()
         await db.close()
 
 

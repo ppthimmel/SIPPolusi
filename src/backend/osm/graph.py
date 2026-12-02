@@ -44,6 +44,42 @@ def _near(vertex: list[float], node: RoadNode) -> bool:
             and abs(vertex[1] - node.lat) <= _ENDPOINT_TOLERANCE_DEG)
 
 
+def road_edge_from_row(r: Mapping[str, Any]) -> RoadEdge:
+    """RoadEdge of an osm.road_edge row (coordinates only when the row has them)."""
+    return RoadEdge(
+        edge_id=r["edge_id"], u=r["u"], v=r["v"], length_m=r["length_m"],
+        highway=r["highway"], name=r.get("name"), oneway=bool(r["oneway"]),
+        walk_allowed=bool(r["walk_allowed"]), bike_allowed=bool(r["bike_allowed"]),
+        osm_way_id=r.get("osm_way_id"), coordinates=r.get("coordinates"),
+    )
+
+
+def edge_reject_reason(edge: RoadEdge, has_geometry: bool, mode: Mode,
+                       nodes: Mapping[int, RoadNode], seen: set[int]) -> str | None:
+    """Why edge is left out of a RoadGraph of mode (a REJECT_* key), or None when it is kept.
+
+    nodes: the endpoint nodes that have a location. seen: edge ids kept so far; a kept
+    edge's id is added to it. Shared by assemble_road_graph and the in-memory city graph
+    (osm.city_graph), so both reject exactly the same rows."""
+    coordinates = edge.coordinates
+    if not mode.allows(edge):
+        return REJECT_NOT_ALLOWED
+    if edge.edge_id in seen:
+        return REJECT_DUPLICATE_ID
+    if edge.u not in nodes or edge.v not in nodes:
+        return REJECT_MISSING_ENDPOINT
+    if not has_geometry or (coordinates is not None and len(coordinates) < 2):
+        return REJECT_MISSING_GEOMETRY
+    if not _valid_length(edge.length_m):
+        return REJECT_INVALID_LENGTH
+    if coordinates is not None and not (
+        _near(coordinates[0], nodes[edge.u]) and _near(coordinates[-1], nodes[edge.v])
+    ):
+        return REJECT_ENDPOINT_MISMATCH
+    seen.add(edge.edge_id)
+    return None
+
+
 def assemble_road_graph(
     graph_version: str,
     mode: Mode,
@@ -74,32 +110,12 @@ def assemble_road_graph(
     edges: list[RoadEdge] = []
     seen: set[int] = set()
     for r in edge_rows:
-        edge = RoadEdge(
-            edge_id=r["edge_id"], u=r["u"], v=r["v"], length_m=r["length_m"],
-            highway=r["highway"], name=r.get("name"), oneway=bool(r["oneway"]),
-            walk_allowed=bool(r["walk_allowed"]), bike_allowed=bool(r["bike_allowed"]),
-            osm_way_id=r.get("osm_way_id"), coordinates=r.get("coordinates"),
-        )
-        coordinates = edge.coordinates
-        if not mode.allows(edge):
-            reason = REJECT_NOT_ALLOWED
-        elif edge.edge_id in seen:
-            reason = REJECT_DUPLICATE_ID
-        elif edge.u not in nodes or edge.v not in nodes:
-            reason = REJECT_MISSING_ENDPOINT
-        elif not r["has_geometry"] or (coordinates is not None and len(coordinates) < 2):
-            reason = REJECT_MISSING_GEOMETRY
-        elif not _valid_length(edge.length_m):
-            reason = REJECT_INVALID_LENGTH
-        elif coordinates is not None and not (
-            _near(coordinates[0], nodes[edge.u]) and _near(coordinates[-1], nodes[edge.v])
-        ):
-            reason = REJECT_ENDPOINT_MISMATCH
-        else:
-            seen.add(edge.edge_id)
+        edge = road_edge_from_row(r)
+        reason = edge_reject_reason(edge, bool(r["has_geometry"]), mode, nodes, seen)
+        if reason is None:
             edges.append(edge)
-            continue
-        rejected[reason] += 1
+        else:
+            rejected[reason] += 1
 
     # Keep only nodes that a kept edge touches.
     used = {e.u for e in edges} | {e.v for e in edges}

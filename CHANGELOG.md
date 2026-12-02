@@ -16,6 +16,31 @@ juga dicatat di sini, lalu snapshot diperbarui:
 
 Format: `- YYYY-MM-DD — <PR atau perintah>: <apa yang berubah dan alasannya>. Snapshot: diperbarui/tidak perlu.`
 
+- 2026-12-02 — PR `perf/route-memory-cache` (issue #111): Cache API menyimpan graf jalan aktif dan bobot polusi
+  window terbaru di memori. `POST /v1/routes` tidak lagi mengirim kueri bbox ke Cloud SQL per permintaan.
+  - Alasan: uji beban 1 Desember gagal EDO-03 pada 1 req/s (4,1 % 503). Rute jauh yang berurutan masing-masing memegang
+    sampai tiga koneksi selama 2–40 detik, sehingga pool habis. Detail dan verifikasi:
+    [`docs/devops/route-memory-cache.md`](docs/devops/route-memory-cache.md).
+  - Variabel baru dengan bawaan menyala: `OSM_CITY_GRAPH_CACHE`, `OSM_CITY_GRAPH_LOAD_TIMEOUT_S`,
+    `POLLUTION_ROUTE_CACHE`, `POLLUTION_LATEST_WINDOW_TTL_S` (30 s), `POLLUTION_WINDOW_LOAD_TIMEOUT_S`. `deploy.sh`
+    tidak berubah. Mematikan cache: *set* kedua `*_CACHE=false` pada `cache-api`.
+  - Memori `cache-api` naik sekitar 300–400 MB per instance (batasnya 4 GiB).
+  - Berlaku pada *deploy* sesudah PR digabung. Snapshot: tidak perlu untuk PR ini, karena konfigurasi Cloud Run tidak
+    berubah.
+- 2026-12-02, 01.43–01.51 UTC — `gcloud sql instances patch sippolusi-db --tier=db-custom-1-3840` dan
+  `--insights-config-query-insights-enabled --insights-config-record-application-tags
+  --insights-config-record-client-address` (langsung di GCP, atas keputusan pemilik): Cloud SQL dari `db-g1-small`
+  (CPU bersama, 1,7 GB) ke `db-custom-1-3840` (1 vCPU khusus, 3,75 GB), dan Query Insights dinyalakan.
+  - Alasan: uji beban #111 menunjukkan Cloud SQL sebagai komponen pertama yang menurun pada 1 req/s, dengan lonjakan
+    CPU dan bacaan disk. Query Insights mencatat kueri berat pada uji ulang berikutnya.
+  - Basis data restart beberapa menit (patch tier), di luar siklus Data Worker.
+  - Biaya tetap naik dibanding `db-g1-small`; periksa tagihan.
+  - Snapshot: **belum diperbarui**. `config_snapshot.py --check` melaporkan perubahan `tier`, tetapi juga
+    `database_version: "POSTGRES_18" -> null`, karena `gcloud sql instances describe` mengembalikan `databaseVersion`
+    kosong setelah patch. `--write` sekarang akan mencatat versi yang salah. Jalankan `--check` lagi, lalu `--write`
+    setelah `databaseVersion` terbaca kembali. Perbedaan lain dalam `--check` berasal dari *deploy* CI sesudah pembekuan
+    yang dicatat di atas.
+
 - 2026-12-01 — PR #132: `scripts/gcp/deploy.sh cache_api` memakai `ROUTE_SOLVER_PROVIDER=weighted` (A* berbobot di
   proses Cache API), bukan `morl`. Bawaan `solver/config.py` dan `src/backend/osm/.env.example` ikut menjadi `weighted`.
   - Alasan: model rute bawaan kini weighted A*. Frontend meminta dua rute per pencarian (α = 0 dan α = 0,5; rute
