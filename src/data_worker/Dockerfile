@@ -15,6 +15,10 @@ COPY requirements.txt .
 # pin the CPU-only PyTorch build here instead of pulling multi-GB CUDA wheels.
 RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
 RUN pip install --no-cache-dir -r requirements.txt
+# Commit the image was built from; recorded in training reports and model bundles (the image has no git).
+# After the dependency layers: a per-commit value here must not invalidate them in the build cache.
+ARG GIT_SHA=""
+ENV GIT_SHA=$GIT_SHA GIT_COMMIT=$GIT_SHA
 # .env, data latih (dataset_processed/), dan venv lokal dikecualikan oleh .dockerignore
 COPY . .
 
