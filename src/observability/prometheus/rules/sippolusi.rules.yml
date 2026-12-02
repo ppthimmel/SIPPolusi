@@ -218,6 +218,19 @@ groups:
           summary: "Only {{ $value | humanizePercentage }} of road edges received an estimate"
           description: "Inference coverage of the last cycle is below 90 %."
 
+  # Scheduled NO2 training (Cloud Run Job model-training, spatial_model.pipeline). It pushes under job=model_training.
+  # No "stale" alert on purpose: the scheduler is paused during configuration freezes. insufficient_data is not a
+  # failure (status 1). Candidates are registered, never promoted, so nothing here concerns serving.
+  - name: sippolusi-model-training
+    rules:
+      - alert: ModelTrainingFailed
+        expr: model_training_last_run_status{job="model_training"} == 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "The last scheduled NO2 training run failed"
+          description: "Read report.md of the newest folder under gs://sippolusi-seed-87531247158/training/runs/ (failed_step and error), or the model-training job logs in Cloud Logging."
+
   - name: sippolusi-meta
     rules:
       # Always firing: proves the Prometheus -> Alertmanager path works. Routed to a receiver that drops it.

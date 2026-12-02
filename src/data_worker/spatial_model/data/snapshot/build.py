@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import platform
 import shutil
 import subprocess
@@ -65,8 +66,11 @@ def _git() -> dict:
     def run(*args):
         return subprocess.run(["git", *args], cwd=PACKAGE, capture_output=True, text=True).stdout.strip()
     data_worker = PACKAGE.parents[2]
-    return dict(commit=run("rev-parse", "HEAD"),
-                dirty=bool(run("status", "--porcelain", "--", str(data_worker))))
+    try:
+        return dict(commit=run("rev-parse", "HEAD"),
+                    dirty=bool(run("status", "--porcelain", "--", str(data_worker))))
+    except OSError:  # the Cloud Run image has no git; the build records the commit in GIT_SHA
+        return dict(commit=os.environ.get("GIT_SHA") or os.environ.get("GIT_COMMIT") or "unavailable", dirty=False)
 
 
 def _versions() -> dict:

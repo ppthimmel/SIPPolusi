@@ -97,6 +97,35 @@ Bundle memuat bobot, preprocessing, fitur berurutan, satuan, stasiun sumber, par
 hash dataset/kode dan metrik. ST-GNN memakai `idw_residual_v1`, LightGBM format native `model.txt`, XGBoost
 `model.json` (pustaka `xgboost-cpu` di image Worker).
 
+## Pelatihan terjadwal
+
+`python -m spatial_model.pipeline run` (Cloud Run Job `model-training`, jadwal bulanan; runbook:
+[`scripts/gcp/README.md`](../../../scripts/gcp/README.md#pelatihan-terjadwal-no2)) melatih ulang model NO₂ produksi
+(XGBoost + koreksi IDW, resep dan hyperparameter sama) dan **berhenti di alias `candidate`**. Ia tidak pernah memanggil
+`promote`, `promote_candidate`, atau memberi alias `production` (uji AST di `tests/test_training_pipeline.py`);
+promosi tetap keputusan tim lewat job `model-register`. PM2.5 tidak dilatih: produksi adalah IDW p=1 seluruh stasiun,
+dan job hanya melaporkan IDW PM2.5 sebagai pemantauan.
+
+| Langkah | Isi |
+|---|---|
+| S0 | kunci `training/LOCK` (< 12 jam: keluar `skipped_locked`, exit 0), baca `state.json` |
+| S1–S2 | ekspor `ground_truth.station`/`observation` dari Cloud SQL (read-only, streaming) lalu `convert_ground_truth_csv`; dengan dump Railway di `training/base/railway-ground-truth-csv/` urutannya [Railway, GCP baru] |
+| S3–S4 | `backfill_features` (grup 0–3). Tanpa basis: seluruh rentang dengan lookback per sumber (GEOS-CF/Open-Meteo 3 hari, Sentinel-5P 10 hari, Landsat 200 hari) dan hasilnya langsung menjadi `dataset_processed`. Dengan basis (`state.json` atau `training/base/dataset_processed/`): mulai `data_end_utc − 3 hari` lalu `merge_backfill`. VIIRS tidak di-backfill (`viirs/daily.parquet` kosong, `ntl_available = 0`) |
+| S5 | `config.toml` `ds-auto-YYYYMMDD` dari `configs/ds-v0.4.0.toml`; hanya `version`, `scope` dan `blocks` berubah. Jeda pengumpulan ≥ 3 jam menjadi jendela eksklusi `[a, b + 24 jam]`. Rentang kurang dari `test + val + min_train + 2` hari: status `insufficient_data` (exit 0, bukan kegagalan, tanpa alert) |
+| S6 | `build_snapshot` + `verify_checksums`; kebocoran harus lolos (G1) |
+| S7 | LOSO NO₂ semua fold (`train(..., family="xgboost", seed=42)`), baris val/test digabung (pooled); IDW p=1 seluruh stasiun pada baris yang sama |
+| S8 | IDW PM2.5 p=1 seluruh stasiun dan p=2 k=8 (pemantauan; catatan bila p=2 k=8 menang pada validasi) |
+| S9 | gerbang: G1 kebocoran lolos; G2 RMSE val kandidat ≤ 0,90 × IDW p=1 seluruh stasiun; G3 ≥ 12 fold berlabel dan ≥ 1.000 baris test; G4 paket lolos `verify_package`. Test RMSE hanya dilaporkan (peringatan bila kandidat tidak lebih baik) |
+| S10 | bila lolos dan bukan `--dry-run`/`--no-register`: serving fit, `package`, salin ke `<bucket MLflow>/artifacts/incoming/spatial/no2/<model_version>/` (tidak menimpa), `register_from_bucket` → alias `candidate` |
+| S11–S12 | `report.json` dan `report.md` di `training/runs/<run_id>/`, `state.json` (hanya `ok` atau `insufficient_data`, bukan `--dry-run`), metrik ke Pushgateway (`job=model_training`) |
+
+`python -m spatial_model.pipeline config|gates` menjalankan S5 atau S9 saja (uji). Opsi `run`: `--dry-run`,
+`--no-register`, `--skip-backfill`, `--test-days/--val-days/--min-train-days`, `--root`, `--mlflow-root`, `--work-dir`,
+dan `--force-register-for-test` (hanya bila `MLFLOW_TRACKING_URI` mengarah ke localhost). Snapshot `ds-auto-*`
+diterima oleh pelatihan, evaluasi, dan bundle (`configs.is_supported_dataset`) tetapi **bukan** pengganti snapshot
+resmi `ds-vX` untuk laporan penelitian. Di Windows, `loso_check.py` mengimpor `torch` lebih dulu sebelum runtime native
+lain; di image Linux hal itu tidak diperlukan.
+
 ## Evaluasi checkpoint
 
 Evaluasi terpisah tidak melatih ulang atau mem-fit preprocessing. Training memanggil evaluator yang
