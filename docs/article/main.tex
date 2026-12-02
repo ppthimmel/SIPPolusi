@@ -1,0 +1,451 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+
+\newcommand{\pmtf}{PM\textsubscript{2.5}}
+\newcommand{\notwo}{NO\textsubscript{2}}
+\newcommand{\ugm}{\textmu g/m\textsuperscript{3}}
+\newcommand{\rsq}{$R^2$}
+
+\hyphenation{Open-Street-Map Light-GBM XG-Boost Post-GIS Map-Libre}
+
+% Starts a new, centered row of authors.
+\makeatletter
+\newcommand{\linebreakand}{%
+  \end{@IEEEauthorhalign}\hfill\mbox{}\par
+  \mbox{}\hfill\begin{@IEEEauthorhalign}}
+\makeatother
+
+\raggedbottom
+\begin{document}
+
+\title{SIPPolusi: An End-to-End Air Pollution Exposure-Aware Routing System for Active Commuters in Jakarta}
+
+\author{
+\IEEEauthorblockN{Aurelius Justin P. F.}
+\IEEEauthorblockA{\textit{School of Electrical Engineering} \\
+\textit{and Informatics} \\
+\textit{Institut Teknologi Bandung}\\
+Bandung, Indonesia}
+\and
+\IEEEauthorblockN{Evelyn Yosiana}
+\IEEEauthorblockA{\textit{School of Electrical Engineering} \\
+\textit{and Informatics} \\
+\textit{Institut Teknologi Bandung}\\
+Bandung, Indonesia}
+\and
+\IEEEauthorblockN{Dama Dhananjaya Daliman}
+\IEEEauthorblockA{\textit{School of Electrical Engineering} \\
+\textit{and Informatics} \\
+\textit{Institut Teknologi Bandung}\\
+Bandung, Indonesia}
+\linebreakand
+\IEEEauthorblockN{Fedrianz Dharma}
+\IEEEauthorblockA{\textit{School of Electrical Engineering} \\
+\textit{and Informatics} \\
+\textit{Institut Teknologi Bandung}\\
+Bandung, Indonesia}
+\and
+\IEEEauthorblockN{Steven Tjhia}
+\IEEEauthorblockA{\textit{School of Electrical Engineering} \\
+\textit{and Informatics} \\
+\textit{Institut Teknologi Bandung}\\
+Bandung, Indonesia}
+}
+
+\maketitle
+
+\begin{abstract}
+Pedestrians and cyclists need route guidance that accounts for air pollution, but public monitoring stations are far apart. SIPPolusi is a system for Jakarta, Indonesia. Every hour it turns open sensor, satellite, weather, and road data into street-level exposure estimates and uses them to suggest routes. At stations hidden from training, a gradient-boosted tree model for nitrogen dioxide cut the root mean square error by 20 percent against the best interpolation method and explained 43 percent of the variance. For fine particles, no trained model beat interpolation, so interpolation is used. Two reinforcement learning route policies were compared with exact search. On 200 test trips, a policy that takes the user's preference as an input followed it on 88.5 percent of trips, against 54.5 percent for a set of fixed policies. Yet the median exposure saving over the fastest route was zero for every method, including exact search. Exact Dijkstra search was about 15 times faster than the policy at the median. The system now uses exact A* search on the same weighted cost and offers cleanest, balanced, and fastest routes. All four pedestrians in a study finished the main task without help, with a mean System Usability Scale score of 90. In a load test, the system met its targets at one request per second and answered at most about eight requests per second. The results suggest that the limit on cleaner routes is the lack of street-level differences in the pollution estimates, not the routing method.
+\end{abstract}
+
+\begin{IEEEkeywords}
+air pollution exposure, active mobility, spatial downscaling, multi-objective reinforcement learning, route planning, usability evaluation
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+Air pollution imposes a substantial health and economic burden on Jakarta \cite{syuhada2023}. Pedestrians and cyclists are particularly affected because they travel slowly, breathe more deeply during physical activity, and have no cabin filtration \cite{mainka2025}. Their exposure is not fixed: field studies have shown that route type and route choice change the pollutant concentrations that commuters experience \cite{good2015,hertel2008,jarjour2013}. Acting on this finding requires pollution estimates for each street segment before a trip begins, together with a routing method that respects how much extra travel time a person is willing to accept.
+
+Neither requirement is met by existing public services. Mainstream navigation applications optimize travel time, whereas air quality portals publish values at stations that are kilometers apart. High-resolution atmospheric modeling and commercial pollution maps can fill the gap, but they are costly or unavailable operationally in many cities. An open, reproducible pipeline from public data to route recommendations is therefore of practical interest, as is an honest measurement of what such a pipeline can deliver.
+
+This paper describes SIPPolusi, a working system for Jakarta, and evaluates each of its learned components against simple baselines. The main contributions are as follows:
+\begin{itemize}
+\item An end-to-end system, deployed on Google Cloud, that produces hourly exposure weights for 372,069 road segments from open data. Each pollutant has its own fallback, each estimate has a confidence score based on measured error, and each segment value can be traced back to its model version and inputs.
+\item A comparison of spatial models for \pmtf{} and \notwo{} on two dataset versions, using grouped leave-one-station-out (LOSO) validation and checks against data leakage.
+\item A comparison of two multi-objective reinforcement learning (MORL) route policies with an untrained rule and with the exact best route, on the same test trips.
+\item Evidence that smooth pollution estimates leave almost no trade-off between time and exposure, together with a small usability study and a load test of the deployed system.
+\end{itemize}
+
+\section{Related Work}
+
+\subsection{Pollution-Aware Routing}
+
+CAR applies A* \cite{hart1968} with a cost that combines distance and \pmtf{} concentration from ground sensors \cite{mahajan2019}. Manja \textit{et al.} merge near-real-time air quality and congestion data into an OpenStreetMap graph and search it with user-weighted A* \cite{manja2024}. Salanova Grau \textit{et al.} couple an atmospheric model and a deep-learning bias correction to a pedestrian routing engine in Thessaloniki \cite{salanova2026}. Donaldson \textit{et al.} use 10~m commercial pollution maps with graph-based routing in Leicester \cite{donaldson2026}. These systems depend on sparse point data, heavy atmospheric modeling, or paid data products.
+
+\subsection{Spatial Downscaling}
+
+Land-use regression relates monitored concentrations to geographic predictors \cite{hoek2008}, and machine learning has been used to downscale chemical transport models \cite{gouldsbrough2024} and to correct satellite retrievals \cite{porcheddu2024}. Spatio-temporal graph neural networks (ST-GNNs) combine temporal convolution with graph operations on sensor networks \cite{yu2018}. Evaluation requires care: random cross-validation can overstate performance when data are spatially structured, so held-out locations or blocks are needed to judge predictions at unmonitored sites \cite{roberts2017,meyer2022}.
+
+\subsection{Multi-Objective Reinforcement Learning}
+
+MORL learns behavior for vector-valued rewards \cite{roijers2013,hayes2022}. Preference-conditioned networks generalize across objective weights without retraining \cite{abels2019,yang2019}, whereas a fixed-preference set trains one policy per weight. When the objectives combine linearly and costs are additive, however, the problem reduces to a shortest-path search that Dijkstra's algorithm or A* with an admissible heuristic solves exactly \cite{dijkstra1959,hart1968}. This exact solution is therefore the correct upper bound for any learned route policy under such an objective.
+
+\section{System Design}
+
+\subsection{Architecture}
+
+Fig.~\ref{fig:architecture} shows the two-phase architecture. The background phase runs at minute 15 of every hour and processes the hour that has just ended. The real-time phase answers route requests and reads only completed cache windows, so city-wide inference never lies on the request path. The Cache API keeps the road graph and the newest completed window in memory. Until they are loaded, for example just after a start, it reads them from the database, with at most three such reads at a time.
+
+\begin{figure*}[!t]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize,
+  node distance=5mm and 6mm,
+  box/.style={draw=black!70, rounded corners=1pt, fill=white, align=center, text width=31mm, minimum height=13mm, inner sep=2pt},
+  store/.style={draw=black!70, rounded corners=1pt, fill=blue!7, align=center, inner sep=3pt, minimum height=7mm},
+  flow/.style={-{Latex[length=1.8mm]}, thick, black!75},
+  both/.style={{Latex[length=1.8mm]}-{Latex[length=1.8mm]}, thick, black!75},
+  dep/.style={-{Latex[length=1.8mm]}, densely dashed, black!65},
+  lane/.style={fill=black!4, draw=none, rounded corners=2pt, inner xsep=3mm, inner ysep=2.5mm},
+  lanelabel/.style={font=\footnotesize\itshape, text=black!70, anchor=north west, inner sep=1.5pt}
+]
+\node[box] (src) {\textbf{Open data sources}\\SPKU, GEOS-CF, Sentinel-5P, Open-Meteo, VIIRS, Landsat};
+\node[box, right=of src] (worker) {\textbf{Data Worker}\\Acquisition, quality control, feature store};
+\node[box, right=of worker] (sdm) {\textbf{Spatial downscaling}\\\pmtf: IDW ($p=1$)\\\notwo: XGBoost + IDW};
+\node[box, right=of sdm] (agg) {\textbf{Edge aggregation}\\Length weighting, exposure index, confidence};
+
+\node[store, below=10mm of $(worker.south)!0.5!(agg.south)$, text width=108mm] (cache) {\textbf{PostgreSQL/PostGIS cache:} road graph, versioned edge weights, inference trace};
+
+\node[box, below=24mm of src |- cache.south, yshift=14mm] (client) {\textbf{Web client}\\MapLibre GL JS map, three route options};
+\node[box, right=of client] (gw) {\textbf{API gateway}\\NGINX routing, rate limits};
+\node[box, right=of gw] (api) {\textbf{Cache API}\\Validation, planning, in-memory graph and weights};
+\node[box, right=of api] (solver) {\textbf{Route solver}\\Scalarized A* (default) or MORL policy; fastest-route fallback};
+
+\node[box, text width=14mm, right=7mm of cache.east, minimum height=20mm] (reg) {\textbf{Model registry}\\MLflow};
+
+\draw[flow] (src) -- (worker);
+\draw[flow] (worker) -- (sdm);
+\draw[flow] (sdm) -- (agg);
+\draw[flow] (agg.south) -- node[right, font=\scriptsize] {atomic write} (agg.south |- cache.north);
+\draw[flow] (api.north |- cache.south) -- node[right, font=\scriptsize] {read} (api.north);
+\draw[both] (client) -- (gw);
+\draw[both] (gw) -- (api);
+\draw[both] (api) -- (solver);
+\draw[dep] (reg.north) |- ([yshift=3.5mm]agg.north) -| (sdm.north);
+\draw[dep] (reg.south) |- (solver.east);
+
+\begin{scope}[on background layer]
+\node[lane, fit=(src)(agg)(worker), inner ysep=5mm, yshift=1mm] (bg) {};
+\node[lane, fit=(client)(solver), inner ysep=4.5mm, yshift=-1.5mm] (rt) {};
+\end{scope}
+\node[lanelabel] at (bg.north west) {Background phase (hourly)};
+\node[lanelabel, anchor=south west] at (rt.south west) {Real-time phase (per request)};
+\end{tikzpicture}
+\caption{System architecture. Pollution data passes from the hourly background phase to the per-request real-time phase only through the cache; the model registry serves both phases. Dashed arrows show versioned model packages resolved from the registry: the \notwo{} model and, when selected, the MORL policy. The \pmtf{} interpolator and scalarized A* (Section~\ref{sec:routeobj}) need no registered package.}
+\label{fig:architecture}
+\end{figure*}
+
+The Data Worker collects station readings and secondary features, then applies quality control. Spatial models predict concentrations on a 100~m grid in EPSG:32748. Each road edge is cut at grid-cell boundaries, and its concentration for pollutant $p$ is the length-weighted mean
+\begin{equation}
+C_{e,p}=\frac{\sum_{g\in\mathcal{G}_e}\ell_{e,g}\,c_{g,p}}{\sum_{g\in\mathcal{G}_e}\ell_{e,g}},
+\label{eq:aggregation}
+\end{equation}
+where $\mathcal{G}_e$ contains the cells crossed by edge $e$ that have a value for $p$, $\ell_{e,g}$ is the edge length inside cell $g$, and $c_{g,p}$ is the cell concentration.
+
+\subsection{Exposure Definition}
+
+\pmtf{} and \notwo{} are combined into a dimensionless index normalized by the World Health Organization 24-hour guideline values $G_{\mathrm{PM}_{2.5}}=15$ and $G_{\mathrm{NO}_2}=25$~\ugm{} \cite{who2021}. These values only put both pollutants on a common scale; hourly estimates are not judged against the 24-hour limits:
+\begin{equation}
+I_e=\frac{1}{|\mathcal{P}_e|}\sum_{p\in\mathcal{P}_e}\frac{C_{e,p}}{G_p},
+\label{eq:index}
+\end{equation}
+where $\mathcal{P}_e$ is the set of pollutants available on edge $e$. For a route $R$ with edge travel times $t_e$, travel time and cumulative exposure are
+\begin{equation}
+T(R)=\sum_{e\in R}t_e,\qquad E(R)=\sum_{e\in R}I_e\,t_e.
+\label{eq:objectives}
+\end{equation}
+Travel times assume constant speeds of 1.3~m/s for walking and 4.2~m/s for cycling. $E(R)$ is an exposure proxy and not an inhaled dose.
+
+\subsection{Reliability, Confidence, and Provenance}
+
+Failures are designed to remain visible. If a model or its inputs are unavailable, that pollutant alone falls back to inverse distance weighting (IDW), and the metadata record the source and reason. Missing values are never converted to zero. A cache window becomes readable only after the edge weights and their trace are committed in one database transaction.
+
+The confidence score depends on how large the error of each method was at hidden stations. For every method, the LOSO error is grouped by distance to the nearest station. Distance groups are merged so that the score never rises with distance. The relative error is the root mean square error (RMSE) divided by the mean observed concentration. Relative errors of 0, 0.4, 0.7, and 1.4 give scores of 1, 0.7, 0.4, and 0, with straight lines in between. A score of at least 0.7 is called high and a score below 0.4 is called low; the team has not yet settled these limits. Beyond the largest tested distance the score fades further. Each grid cell takes the lower of its two pollutant scores, and a road segment takes the length-weighted mean of its cells. The score is a guide for users and not a probability.
+
+Requests pass through an NGINX gateway that limits each client to 20 route requests per minute, with a burst of 5 extra requests. The client address comes from the cloud platform or from the web client, which proves itself with a shared token, so users cannot fake it. The backend has a time budget for each request (8~s by default, 40~s in the deployed system). If the solver fails, times out, or returns an invalid route, the A* fastest route is returned instead. It is labeled as a fallback, and the preference is marked as not applied. Model packages carry SHA-256 hashes of every file and state their graph and data contract versions. Incompatible packages are rejected, and small version differences are flagged.
+
+\subsection{Route Options and Web Client}
+
+Users do not set a weight before searching. Each search sends two requests at the same time, for $\alpha=0$ and $\alpha=0.5$ in the objective of Section~\ref{sec:routeobj}, where a lower $\alpha$ puts more weight on clean air. The client then shows up to three routes: cleanest, balanced, and fastest. The fastest route needs no request of its own, because every response already includes it for comparison. Identical routes are shown once, and a route that failed or fell back is left out with a notice. Each route shows how its exposure differs from that of the fastest route. Points outside Jakarta's administrative boundary are rejected. A privacy notice asks for consent before the first point is chosen or searched, and a short note says that the values are model estimates and not medical advice.
+
+\subsection{Deployment and Operations}
+
+All services run on Google Cloud in the Jakarta region. The web client, gateway, Cache API, and MLflow registry are Cloud Run services, and the route solver runs inside the Cache API. The Data Worker is an hourly Cloud Run job. The cache is a Cloud SQL PostgreSQL database with PostGIS. Prometheus and Alertmanager run on a small virtual machine, and Grafana starts on demand. Code merged into the development branch is tested and deployed automatically. The configuration was frozen on 1 December 2026 with a release manifest and a recovery guide, and later changes must be written in a change log. A monthly \notwo{} retraining job has been prepared, with its schedule paused. It can only register a candidate model, so people still decide what goes live.
+
+\section{Methods}
+
+\subsection{Dataset}
+
+The frozen snapshot ds-v0.4.0 covers 13 September to 19 November 2026 within the bounding box 106.68--106.98$^\circ$E, 6.38--6.08$^\circ$S. Readings from 11 to 16 November are excluded because collection stopped during a platform migration. Quality control removes stuck sensors, sentinel values, incomplete hours, and clusters of stations reporting practically identical series, retaining 245,374 of 307,056 \pmtf{} readings and 34,516 of 35,242 \notwo{} readings. Labels are never interpolated. The result contains 138,157 \pmtf{} station-hour labels from 111 stations and 18,207 \notwo{} labels from 15 stations. Table~\ref{tab:data} lists the sources.
+
+\begin{table}[!t]
+\caption{Data Sources}
+\label{tab:data}
+\centering
+\footnotesize
+\begin{tabular}{@{}p{0.27\columnwidth}p{0.36\columnwidth}p{0.27\columnwidth}@{}}
+\toprule
+\textbf{Source} & \textbf{Role} & \textbf{Resolution} \\
+\midrule
+SPKU stations & Labels, IDW inputs & Point, 30--60 min \\
+GEOS-CF \cite{keller2021} & Analysis and forecast & 25 km, hourly \\
+Sentinel-5P \cite{veefkind2012} & Tropospheric \notwo{} column & About 1.1 km (L3) \\
+Open-Meteo & Meteorology & 9--11 km, hourly \\
+VIIRS \cite{roman2018} & Nighttime lights & 500 m, daily \\
+Landsat 8/9 & NDVI and built-up index & 30 m, 16 days \\
+OpenStreetMap \cite{haklay2008} & Road graph & 373,352 edges \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Stations in the same grid cell, closer than 300~m, or duplicated by providers form one group, which yields 109 \pmtf{} groups and 15 \notwo{} groups, 14 of which have validation or test labels. The temporal blocks are train (13 September--27 October), validation (29 October--4 November), and test (6--19 November), separated by gaps of at least 24 hours. Features must have been available at inference time, and all eight automated leakage checks passed. An earlier 18-day snapshot, ds-v0.3.0 (13--30 September, 105 stations), was used to develop the models and to train the route policies.
+
+\subsection{Spatial Downscaling Models}
+
+The baseline is IDW \cite{shepard1968}, which estimates the concentration at location $x$ from station readings $y_i$ as
+\begin{equation}
+\hat{c}_{\mathrm{IDW}}(x)=\frac{\sum_{i\in\mathcal{N}_k(x)}d(x,x_i)^{-p}\,y_i}{\sum_{i\in\mathcal{N}_k(x)}d(x,x_i)^{-p}},
+\label{eq:idw}
+\end{equation}
+where $\mathcal{N}_k(x)$ holds the $k$ nearest stations. Two settings were compared: the default $p=2$, $k=8$, which also serves as the fallback, and $p=1$ over all stations.
+
+Each learned family was trained both directly on the concentration and as a residual model,
+\begin{equation}
+\hat{c}(x)=\max\bigl(0,\ \hat{c}_{\mathrm{IDW}}^{\,p=2,k=8}(x)+f_\theta(x)\bigr),
+\label{eq:residual}
+\end{equation}
+where $f_\theta$ predicts the difference between the label and the default interpolation. The families are LightGBM \cite{ke2017} and XGBoost \cite{chen2016} on 62 tabular features, and an ST-GNN whose 24-hour input has 58 temporal channels, passes through dilated causal temporal convolutions \cite{bai2018}, is fused with eight local features, and is refined by a two-head graph attention layer \cite{velickovic2018} on a grid graph (936 nodes in ds-v0.3.0 and 990 in ds-v0.4.0). The ds-v0.3.0 comparison also covered kriging, Gaussian kernels, ridge regression, random forests, extra trees, multilayer perceptrons, regression kriging, and ensembles.
+
+\subsection{Route Objective and Policies}
+\label{sec:routeobj}
+
+For a preference $\alpha\in[0,1]$ and $\beta=1-\alpha$, the route objective is
+\begin{equation}
+J_\alpha(R)=\alpha\frac{T(R)}{T_{\mathrm{ref}}}+\beta\frac{E(R)}{E_{\mathrm{ref}}},
+\label{eq:objective}
+\end{equation}
+where $T_{\mathrm{ref}}$ and $E_{\mathrm{ref}}$ belong to the fastest route, so the fastest route always scores 1. Because \eqref{eq:objective} is additive over edges once the references are fixed, A* on this weighted cost finds its optimum exactly. We call this \emph{scalarized A*}, since it combines two goals into one number. It is not the method known as weighted A*, which inflates the heuristic and is not exact. The deployed search uses as heuristic the weighted cost of traversing the straight-line distance to the goal at the lowest time per meter and the lowest exposure index in the request graph, which never overestimates the remaining cost.
+
+For the learned policies, an episode starts at the origin, and each action selects a legal outgoing arc. The scalar reward on edge $e$ is $-\alpha t_e/T_{\mathrm{ref}}-\beta I_e t_e/E_{\mathrm{ref}}$, so the return of a successful episode is $-J_\alpha(R)$. Dead ends and truncation yield a fixed return of $-4$. The cycling graph has 299,067 nodes and 303,972 usable edges, and 26\% of its nodes have a single arc. Both policies therefore observe an ego-graph of up to 64 nodes within four hops, encoded by three message-passing layers, together with cost-to-go potentials $V_T$ and $V_E$ computed by two reverse Dijkstra searches per request. For an arc $(u,v)$, the normalized regrets, clipped to $[0,1]$, are
+\begin{equation}
+\begin{aligned}
+\rho_T&=\bigl(t_{uv}+V_T(v)-V_T(u)\bigr)/T_{\mathrm{ref}},\\
+\rho_E&=\bigl(I_{uv}t_{uv}+V_E(v)-V_E(u)\bigr)/E_{\mathrm{ref}}.
+\end{aligned}
+\label{eq:regret}
+\end{equation}
+
+Three candidates were compared:
+\begin{itemize}
+\item \textit{Fixed-preference set:} five independent actor-critic policies for $\alpha\in\{0,0.25,0.5,0.75,1\}$. A request is served by the nearest member.
+\item \textit{Preference-conditioned policy:} one network with 87,043 parameters. A preference encoder modulates graph features through feature-wise linear modulation \cite{perez2018}, and the arc logit is $g_\phi(\cdot)-\lambda(\alpha\rho_T+\beta\rho_E)$ with a learned scale $\lambda$.
+\item \textit{Regret prior:} an untrained baseline that greedily minimizes $\alpha\rho_T+\beta\rho_E$.
+\end{itemize}
+
+Training used imitation of exact best routes for 400 episodes, followed by proximal policy optimization (PPO) \cite{schulman2017}. It drew from 2,000 training origin--destination (OD) pairs of 0.5--3~km and 17 training time windows of ds-v0.3.0, and 75\% of episodes used synthetically perturbed exposure fields. Checkpoints were selected on validation data. For the preference-conditioned policy, PPO did not improve validation return, so the selected checkpoint is the imitation warm start. Policies were trained for cycling only.
+
+\subsection{Evaluation Protocol}
+
+\textit{Spatial models:} The primary protocol is grouped LOSO over all station groups. Each held-out group is excluded from training, normalization, and all sensor-derived features, and is scored on the validation and test blocks. The model with the lowest validation RMSE is selected, and its test RMSE is reported. The design targets are \rsq{}~$\geq0.60$ with RMSE at least 10\% below baseline on held-out test data, and \rsq{}~$\geq0.50$ at unseen locations. On ds-v0.3.0, uncertainty was reported with a 95\% station-cluster bootstrap \cite{cameron2008} of the RMSE difference from baseline, using 4,000 resamples. On ds-v0.4.0, the sensitivity of the \notwo{} selection to the random seed was measured instead, with 25 seeds per model.
+
+\textit{Route models:} The primary test set has 200 OD pairs of 0.5--3~km whose endpoints lie in spatial blocks unused in training, seven test time windows, and 11 values of $\alpha$, giving 2,200 scenarios. Exposure comes from hourly IDW fields. The research targets are a median exposure reduction of at least 4\% at $\alpha=0.5$ with at most 20\% added time, and preference fulfillment on at least 80\% of OD pairs. A pair is fulfilled when moving from $\alpha=1$ to $\alpha=0$ neither raises exposure nor lowers travel time. Identical routes satisfy this definition, so the share of pairs that actually shift route is reported beside it. The evaluation protocol was committed before the test split was first read for the fixed-preference set; the paired comparison reused those scenarios and is therefore exploratory. A second evaluation, with its protocol and inputs fixed in advance, compared the preference-conditioned policy with Dijkstra search on the same weighted cost. It used 50 OD pairs, three preferences ($\alpha\in\{0,0.5,1\}$), and one hourly field from the spatial models registered at that time (ST-GNN for \pmtf{} and LightGBM for \notwo{}). Both searches were timed on one thread, without model loading or network time.
+
+\textit{Users and load:} Usability was tested with six moderated tasks. Three participants used the desktop layout and one the phone layout. The targets were that at least 80\% of participants finish the main task without help and that the mean System Usability Scale (SUS) score \cite{brooke1996} is at least 68. For the load test, cycling requests were sent to the production gateway at fixed rates, using 250 OD pairs and five values of $\alpha$. The targets were a 95th-percentile (p95) latency below 60~s and an error rate below 1\%, where errors are server errors and timeouts.
+
+\section{Results}
+
+\subsection{Spatial Downscaling}
+
+Table~\ref{tab:spatial} shows the LOSO results on ds-v0.4.0. No confidence intervals were computed for this dataset. For \notwo{}, every trained model beat both interpolation methods. XGBoost with the IDW residual had the lowest validation RMSE and is deployed. Its test RMSE is 37.65~\ugm{}, which is 20.4\% below the 47.28~\ugm{} of IDW with $p=1$ over all stations, the better interpolation method on validation data. Its \rsq{} is 0.43, against 0.10 for IDW. It meets the RMSE target but not the \rsq{} target for unseen locations.
+
+\begin{table}[!t]
+\caption{Pooled LOSO Results on ds-v0.4.0 (RMSE in $\mu$g/m$^3$). Bold Marks the Deployed Model for Each Pollutant}
+\label{tab:spatial}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+& \multicolumn{3}{c}{\pmtf{}} & \multicolumn{3}{c}{\notwo{}} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+\textbf{Method} & Val & Test & \rsq{} & Val & Test & \rsq{} \\
+\midrule
+IDW ($p=2$, $k=8$) & 24.17 & 24.19 & 0.16 & 50.84 & 47.91 & 0.08 \\
+IDW ($p=1$, all) & \textbf{22.13} & \textbf{23.01} & \textbf{0.24} & 47.60 & 47.28 & 0.10 \\
+ST-GNN & 26.67 & 26.55 & $-0.01$ & 41.25 & 44.39 & 0.21 \\
+ST-GNN + IDW res. & 26.34 & 25.97 & 0.03 & 41.39 & 42.48 & 0.28 \\
+LightGBM & 22.81 & 24.40 & 0.15 & 36.21 & 36.71 & 0.46 \\
+LightGBM + IDW res. & 23.06 & 24.28 & 0.15 & 37.40 & 37.67 & 0.43 \\
+XGBoost & 23.63 & 25.26 & 0.08 & 38.42 & 39.41 & 0.38 \\
+XGBoost + IDW res. & 23.84 & 25.18 & 0.09 & \textbf{35.95} & \textbf{37.65} & \textbf{0.43} \\
+\bottomrule
+\end{tabular}
+
+\vspace{2pt}
+\parbox{\columnwidth}{\scriptsize Station-hours (validation/test): \pmtf{} 15,871/18,264, \notwo{} 2,005/2,354. \rsq{} on the test block.}
+\end{table}
+
+For \notwo{}, the choice between XGBoost and LightGBM is not clear-cut. Over 25 random seeds, XGBoost with the residual reached a validation RMSE of $35.37\pm0.86$~\ugm{} and LightGBM $35.78\pm0.44$~\ugm{} (mean $\pm$ standard deviation). On test data LightGBM was slightly better, with 36.70 against 36.86~\ugm{}, and the XGBoost results varied about twice as much. The deployed model is one run with one seed, trained on the labels of the training block only.
+
+For \pmtf{}, no trained model beat interpolation. IDW with $p=1$ over all stations reached a test RMSE of 23.01~\ugm{}, 4.9\% below the default IDW, and is deployed. The trained models were 1.3--3.5~\ugm{} worse. The \pmtf{} targets were not met. The earlier dataset led to the same conclusion: IDW + ST-GNN was not significantly different from the default IDW (95\% CI of the RMSE difference $[-2.31, +1.85]$) and was significantly worse than tuned IDW ($[+0.27, +2.98]$). Having 3.6 times more \pmtf{} labels did not change the outcome.
+
+Variance diagnostics on ds-v0.3.0 explain this outcome. On the training block, persistent station offsets account for 54\% of \pmtf{} variance, the shared hourly level for 14\%, and the station-hour remainder for 32\%. The offsets are stable over time, with a correlation of 0.87 between the training and test blocks, yet neighboring stations do not predict them (correlation $-0.04$), and neither do the available covariates (LOSO \rsq{}~$\leq0$).
+
+The \notwo{} gain comes mainly from sensor-geometry features. On ds-v0.3.0, with the same hyperparameters, LightGBM achieved an RMSE of 47.04~\ugm{} on interpolation features alone, 29.82~\ugm{} after adding geometry, and 47.29~\ugm{} using all features except geometry. These features separate a high-reading central cluster that includes low-cost sensors from peripheral government stations. Low-cost sensors are known to require careful calibration \cite{karagulian2019}, so part of this gain may reflect network bias and should not be assumed to transfer across the city grid.
+
+With the new confidence score, the deployed methods score about 0.45, which is in the medium category, and \pmtf{} sets the lower of the two scores. The relative error is 0.65 for \pmtf{} at every tested distance and 0.62 for \notwo{}, against 0.86 for the \notwo{} fallback. No method reaches the high category. In one test hour, 89\% of grid cells were medium and 11\% were low; the low cells lie more than 5~km from a \pmtf{} station.
+
+\subsection{Route Policies}
+
+Table~\ref{tab:routes} reports the primary test results. All candidates passed the validity, success, and latency gates. The preference-conditioned policy met the preference target with 88.5\% fulfillment, whereas the fixed-preference set reached 54.5\%. At $\alpha=0.5$ it matched the exact optimum on 141 of 200 pairs, compared with 89 for the fixed-preference set.
+
+\begin{table}[!t]
+\caption{Route Results on 200 Held-Out OD Pairs With IDW Fields}
+\label{tab:routes}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Metric} & \textbf{Target} & \textbf{Fixed} & \textbf{Cond.} & \textbf{Prior} & \textbf{Exact} \\
+\midrule
+Route success (\%) & $\geq95$ & 100 & 99.95 & 99.50 & 100 \\
+Returned routes valid (\%) & 100 & 100 & 100 & 100 & 100 \\
+Inference p95 (ms) & $\leq4500$ & 362 & 377 & 285 & n/m \\
+Median exposure cut (\%) & $\geq4$ & 0.00 & 0.00 & 0.00 & 0.00 \\
+Median added time (\%) & $\leq20$ & 0.10 & 0.00 & 0.00 & 0.00 \\
+Preference fulfilled (\%) & $\geq80$ & 54.5 & 88.5 & 100 & 100 \\
+Pairs with shifted route (\%) & -- & 8.0 & 15.0 & 24.0 & 24.0 \\
+Same route as exact$^{\mathrm{a}}$ & -- & 89 & 141 & 189 & 200 \\
+Mean objective gap$^{\mathrm{a}}$ (\%) & -- & 0.53 & 0.04 & 0.04 & 0 \\
+\bottomrule
+\end{tabular}
+
+\vspace{2pt}
+\parbox{\columnwidth}{\scriptsize $^{\mathrm{a}}$At $\alpha=0.5$; the prior reached 198 of 200 destinations. Fixed: fixed-preference set. Cond.: preference-conditioned policy. Prior: regret prior. n/m: not measured in this run.}
+\end{table}
+
+No method achieved the exposure target. The median exposure reduction at $\alpha=0.5$ was 0.00\% for every method, including the exact optimum. The optimum saved at least 4\% on only 3 of 200 pairs, and its mean saving was 0.23\% at $\alpha=0.5$ and 0.38\% at $\alpha=0$. Fig.~\ref{fig:tradeoff}(a) and (c) show how little trade-off the IDW fields contain. On these fields, the fixed-preference set was on average slower and more exposed than the fastest route at every $\alpha$, while the other methods stayed within 0.5\% on both measures. This holds even at $\alpha=1$, because that policy is learned and does not always find the fastest route: it matched the fastest time on only 82 of 200 pairs. The target was thus unreachable on these fields by any routing method.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/route_tradeoff.pdf}
+\caption{Mean change against the fastest route (200 OD pairs, reached routes only). Lower is better. Vertical scales differ; titles give each range. The fixed-preference set changes in steps because it has five policies. As $\alpha$ grows, exposure should rise and added time should fall; shaded areas mark where the fixed-preference set breaks this trend by at least 0.01 percentage points. Perturbed fields are synthetic and do not show real savings.}
+\label{fig:tradeoff}
+\end{figure*}
+
+The untrained regret prior performed about as well as the trained preference-conditioned policy, with the same 0.04\% objective gap and 100\% preference fulfillment, although it failed more often (99.50\% against 99.95\% success). Most routing quality therefore comes from the two exact cost-to-go searches. On the synthetic perturbed fields, the conditioned policy fulfilled 91.0\% of preferences and shifted route on 36.2\% of pairs, against 61.6\% and 19.2\% for the fixed-preference set and 100\% and 46.5\% for the optimum. On longer 3--8~km trips, which lie outside the training range, the conditioned policy succeeded on 98.5\% of decoded routes and the fixed-preference set on 93.2\%.
+
+The second evaluation, on a field from the registered spatial models, gave a similar picture. The preference-conditioned policy and Dijkstra search both returned 150 of 150 valid routes. At $\alpha=0.5$ the policy found the best route on 33 of 50 pairs, and its objective was on average 0.09\% above the best value. On 9 pairs its route was both slower and more exposed than the fastest route. The median exposure saving was 0\% for the policy and, in the stored results, also for exact search. A few trips can gain much more: exact search saved at least 4\% on one pair at $\alpha=0.5$ and on two pairs at $\alpha=0$, with a largest saving of 23.7\%, and its mean saving was 0.76\% and 0.98\%, respectively. The policy met the preference on 47 of 50 pairs, but on only 12 of them did the route really change in the intended direction. The policy took 194.4~ms at the median and 517.4~ms at p95, against 13.3 and 48.5~ms for Dijkstra.
+
+The deployed system now uses scalarized A* by default, because it always gives the same answer and does not depend on the model registry. Like Dijkstra, it finds the best route, but its speed was not part of this comparison. The MORL policy can still be selected.
+
+\subsection{User Evaluation}
+
+Four people who walk outdoors in Jakarta almost daily took part in moderated remote sessions on 29--30 November 2026. None reported cycling as a frequent mode. Table~\ref{tab:usability} lists the results. All four found and recognized the low-exposure route without help, which meets the 80\% target. Understanding the trade-off between routes was the hardest task: two participants needed help, and one note says that the participant focused on the map and missed the panel with the comparison. Recovering from a wrong destination took the longest. One participant needed an explanation of the Jakarta boundary there. The SUS scores were 80, 90, 92.5, and 97.5, with a mean of 90 against the target of 68. All participants rated the heatmap 5 out of 5 for usefulness, while the route comparison averaged 3.75. At that time all estimates had low confidence under the earlier scoring method, so the confidence task only tested how people understand a low score everywhere.
+
+\begin{table}[!t]
+\caption{Usability Task Outcomes (4 Participants)}
+\label{tab:usability}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}lccr@{}}
+\toprule
+\textbf{Task} & \textbf{Unaided} & \textbf{Aided} & \textbf{Median s} \\
+\midrule
+Find the low-exposure route & 4 & 0 & 47.5 \\
+Understand the time--exposure trade-off & 2 & 2 & 101.5 \\
+Change the preference and search again & 4 & 0 & 79.0 \\
+Open and use the heatmap & 3 & 1 & 37.0 \\
+Interpret the confidence information & 3 & 1 & 67.5 \\
+Recover from an invalid destination & 3 & 1 & 137.0 \\
+\bottomrule
+\end{tabular}
+
+\vspace{2pt}
+\parbox{\columnwidth}{\scriptsize No task was left incomplete. The sessions used the earlier interface with a preference slider, before the three route options were introduced.}
+\end{table}
+
+Participants also compared two screenshots with neutral labels, shown in balanced order. Both showed a cycling trip from the National Monument to Halim LRT station with the cleanest preference. Scalarized A* found a route with 2.6\% less exposure than the fastest route for 8 more minutes. The MORL alternative came from the fixed-preference set registered on Google Cloud and had 0.4\% less exposure for 7 more minutes. These values are as shown on the screenshots. Three of the four participants chose the scalarized A* route as more useful. Their written reasons were similar: a longer route is worth it only if the exposure saving is large enough. This is one trip and four people. Both screenshots show the same fastest route with the same exposure, which suggests that they used the same pollution data, but the records cannot confirm this or the planned settings.
+
+\subsection{System Verification}
+
+A controlled end-to-end suite passed all 64 checks, covering empty caches, unavailable data sources, solver timeouts, malformed responses, database outages, and false-success detection. That suite uses IDW and a stub route model. In a separate local replay with the spatial models registered at that time (ST-GNN and LightGBM), no cell used the fallback. Model inference took 315~s, road aggregation 79~s, and the cache write 38~s, producing weights for 372,069 of 373,352 edges (99.66\%). On Google Cloud, a cycle on 1 December used the deployed \notwo{} model and \pmtf{} interpolation.
+
+The load test was run twice. The first run, on 1 December, was stopped at one request per second because 28 of 682 requests (4.1\%) failed. The test sent many 3--8~km trips in a row. Each one held up to three database connections for several seconds, so the connection pool ran out. After this, the Cache API was changed to keep the road graph and exposure weights in memory, and the database was moved to a larger machine with its own CPU. Both changes were made before the second run, so their effects cannot be separated.
+
+\begin{table}[!t]
+\caption{Second Load Test, 2 December 2026}
+\label{tab:load}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.0pt}
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+\textbf{Planned} & \textbf{Requests} & \textbf{p50} & \textbf{p95} & \textbf{Server} & \textbf{Refused} \\
+\textbf{rate (/s)} & \textbf{sent} & \textbf{(s)} & \textbf{(s)} & \textbf{errors (\%)} & \textbf{(\%)} \\
+\midrule
+1 & 601 & 0.15 & 1.44 & 0 & 0 \\
+2 & 240 & 0.16 & 15.64 & 0 & 0 \\
+3 & 341 & 0.20 & 29.07 & 0 & 0 \\
+4.5 & 503 & 2.08 & 35.29 & 0 & 0 \\
+6.75 & 754 & 17.56 & 38.62 & 0 & 1.1 \\
+10.1 & 1,172 & 17.98 & 34.84 & 0 & 3.9 \\
+15.2 & 1,814 & 19.74 & 36.91 & 0 & 34.9 \\
+\bottomrule
+\end{tabular}
+
+\vspace{2pt}
+\parbox{\columnwidth}{\scriptsize The first row lasted 10 minutes and each other row 2 minutes. Server errors include timeouts. Refused: HTTP 429 from Cloud Run because no capacity was free; these requests are not part of the latency figures.}
+\end{table}
+
+Table~\ref{tab:load} shows the second run. At one request per second, the system met both targets, with a p95 of 1.44~s and no errors. Depending on the stage, 1.8--3.3\% of the requests (18 of 601 at one request per second) got HTTP 422, because the test points have no route between them. These answers are not part of the latency figures and are not errors. Right after a cold start, loading the graph took 12.5~s, and p95 over the first minute was 4.79~s. The formal targets also held at higher rates, because the planned error definition does not count refused requests. If refusals count as failures, the last rate that passes is 4.5 requests per second. Waiting times were already long at two requests per second, partly because the long trips again came one after another. The system answered at most about 7.5--8.5 requests per second. The Cache API slowed down first, and it used only about one CPU core per instance while the database used at most 30\% of its CPU. A likely reason is that the Python route search can use only one core at a time, but this has not been confirmed by profiling.
+
+\section{Discussion}
+
+\textit{The pollution estimates limit the routing benefit.} Interpolated values change slowly between stations. In a representative hour, half of the grid cells were more than 1.7~km from their nearest station. Different routes between the same two points therefore pass through almost the same estimated pollution, and no search method can find a saving that the estimates do not contain. The median saving of exact search was zero on both kinds of field, although a few trips gained much more. The field from the methods deployed now was not tested. Its \pmtf{} part uses $p=1$ over all stations, which gives a smoother surface than the default IDW, but its \notwo{} part comes from a model that may vary more between streets. Whether it offers more choice is therefore unknown.
+
+\textit{Exact search is the right default for this objective.} Once the reference values are fixed, \eqref{eq:objective} is a sum over edges. Exact search then returns the best route and cannot get stuck, and a learned policy can at most equal it. MORL may still help with goals that are not simple sums, such as a limit on extra travel time, but this study offers no evidence for that. The change also helps people who walk. No policy was trained for walking, so walking requests used to receive the fastest route. They now receive routes that follow the preference.
+
+\textit{Savings must be large enough to matter to users.} In the study, participants liked the heatmap but accepted a longer route only for a clear exposure saving. Most measured savings were well below 1\%. The new interface shows the saving beside each route, but it has not been tested with users.
+
+\textit{Better \pmtf{} estimates likely require better measurements.} Station offsets that neither neighbors nor other inputs can explain suggest sensor calibration problems or very local conditions. Larger models and more data did not remove them on either dataset.
+
+\textit{Threats to validity.} The dataset covers 68 days, its VIIRS inputs were not refreshed after 20 September, and the test block includes the period around the collection gap. Except for the 25-seed \notwo{} check, each model was trained with one seed, no trained model was tuned on ds-v0.4.0, and the ds-v0.3.0 test results had been inspected during development. The main route evaluation used ds-v0.3.0 IDW fields. The second one used one field and 50 OD pairs that are not a blind test, and 1,177 edges without weights were filled with the median. MORL policies were trained for cycling only. Constant speeds ignore signals, congestion, and slope. Accuracy at stations does not prove accuracy across the 100~m grid. The confidence limits are provisional, and the calibration includes validation data that was used to choose the \notwo{} model. The usability study had four pedestrians, compared solvers on one trip, and did not record the system version of each session. The protocol planned the phone layout as the main interface, but only one participant used it. The second load test was a single run, its normal phase had 601 requests instead of the planned 1,000, and the 2-minute stages are too short to show a rate that the system can sustain.
+
+\section{Conclusion}
+
+SIPPolusi turns open data into traceable hourly exposure estimates and route options for Jakarta. The \notwo{} model cut the error at hidden stations by 20\%, but this gain depends on sensor geometry. For \pmtf{}, no trained model beat tuned interpolation. The preference-conditioned policy followed user preferences more often than the fixed-preference set. Still, no method lowered the median exposure, not even exact search, and scalarized A* now serves routes by default. Four pedestrians found the interface easy to use. The system handles one request per second well, but waiting times grow quickly beyond it.
+
+Future work should first look for pollution estimates with real differences between streets, for example by calibrating low-cost sensors and adding traffic data. The trained downscaling models should also be tuned on ds-v0.4.0, since none of them was. Tuning may reduce their error further for \notwo{}. It is less likely to make them beat IDW for \pmtf{}, whose station offsets no input explained. For routing, MORL should be tested where exact search on a fixed sum does not apply, such as exposure that changes during the trip or a hard limit on extra travel time. The route evaluation should then be repeated with the deployed methods and data from more seasons. Route search should be sped up and tested under load for longer. The usability study should be repeated on the current interface with more people, including cyclists. The source code and experiment records are available at \url{https://github.com/ppthimmel/SIPPolusi}.
+
+\section*{Acknowledgment}
+
+This work was carried out in the IF5200 Applied Research Project course at Institut Teknologi Bandung, taught by Dessi Puji Lestari and Robithoh Annur. The authors acknowledge the Jakarta Environmental Agency and the providers of the open data used in this study.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

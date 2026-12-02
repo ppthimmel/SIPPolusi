@@ -44,6 +44,10 @@ Mean observed concentration: PM2.5 34.93 µg/m³, NO₂ 57.55 µg/m³.
 With today's production pair, roads within the calibrated range score about **0.45 (medium)**. PM2.5 sets the
 minimum. With the provisional thresholds, no source reaches "high".
 
+**Grid check.** [PR #123](https://github.com/ppthimmel/SIPPolusi/pull/123) reports one test hour on the Jakarta grid
+with the production sources: 89% of cells medium (about 0.45), 11% low (more than 5 km from a PM2.5 sensor), none
+high. The files of this folder do not reproduce that check.
+
 ## Findings
 
 - **PM2.5 IDW p=1 all scores as well as any model would, because it performs as well.** Its error is flat with
