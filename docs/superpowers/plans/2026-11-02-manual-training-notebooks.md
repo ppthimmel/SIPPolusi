@@ -27,7 +27,7 @@
 
 ## Execution record
 
-The user subsequently requested pulling dev first. The implementation was stashed with explicit pathspecs, TI-AI-05 fast-forwarded to origin/dev (`2fe332f`), and the work reapplied without conflicts; ci-reports was preserved. No push or implementation commit was made.
+The user subsequently requested pulling dev first. The implementation was stashed with explicit pathspecs, TI-AI-05 fast-forwarded to origin/dev (`46cdd74`), and the work reapplied without conflicts; ci-reports was preserved. No push or implementation commit was made.
 
 Independent review found and regression tests reproduced three issues: NO2 ST-GNN export target, per-fold resume for untouched folds, and stale prediction summaries. All were fixed. Six real Jupyter smoke runs completed, followed by six saved-checkpoint workflow runs after the dev update. ST-GNN used one epoch; LOSO used fold 0. Full LOSO and full convergence are outside this smoke verification.
 

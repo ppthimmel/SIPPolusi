@@ -288,7 +288,7 @@ menjawab `N` pada uji yang sama (`PASS reachable postgres://localhost:55432`).
 - **Uji dari dalam container (`railway ssh`):** belum dijalankan; akun
   Railway belum memiliki kunci SSH terdaftar.
 
-### 6.5 Gateway development (deploy 26 Okt 20:25Z, `dev` @ `4a7140f`)
+### 6.5 Gateway development (deploy 26 Okt 20:25Z, `dev` @ `717c387`)
 
 Gateway di-deploy dari dashboard (*Deploy the repo*), karena deploy otomatis
 dari GitHub selalu `SKIPPED` ("No changes to watched files"). Backend belum
@@ -564,7 +564,7 @@ Gateway → backend lulus. Percobaan pertama pagi ini menjawab 502 karena
 backend sedang *cold start*: log start-up backend `03:54:15`, request pertama
 `03:54:16`; percobaan ulang 20 detik kemudian lulus.
 
-cache-api masih gagal. Deployment terakhirnya (`dev` @ `4a7140f`, 26 Okt
+cache-api masih gagal. Deployment terakhirnya (`dev` @ `717c387`, 26 Okt
 20:32Z) dibangun dari `src/backend/Dockerfile`, dan *Railway Config File* di
 dashboard kosong: Config as Code sedang dihentikan Railway (berkas yang sudah
 dipakai berlaku sampai 1 Desember 2026; sejak 28 Agustus 2026 service baru

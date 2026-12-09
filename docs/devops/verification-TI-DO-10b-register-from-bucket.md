@@ -2,7 +2,7 @@
 
 Prosedur yang diverifikasi: [pendaftaran model dari *bucket*](../../src/model_registry/README.md#mendaftarkan-model-dari-bucket-railway-ti-do-10b)
 (`python -m spatial_model.training register-from-bucket` / `railway-job`, #91).
-Basis: cabang `TI-DO-10b` dari `dev` @ `57542c7`, 11 November 2026.
+Basis: cabang `TI-DO-10b` dari `dev` @ `03c55b7`, 11 November 2026.
 
 **Lingkungan lokal** (setara lapisan registry di Railway, tanpa Railway):
 

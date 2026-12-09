@@ -1,6 +1,6 @@
 # TI-SE-11 stabilization evidence
 
-Date: 2026-11-03 (Asia/Jakarta). Reviewed base: `7d446fc`, branch `TI-SE-11`.
+Date: 2026-11-03 (Asia/Jakarta). Reviewed base: `36ba903`, branch `TI-SE-11`.
 Status: fixes and fresh controlled verification recorded; 64/64 E2E checks pass; dependency and real-model limitations remain documented.
 
 ## Changes and defect disposition
@@ -145,7 +145,7 @@ of an unreachable remote service. The transport regression also checks that the
 connection timeout is shorter than the read timeout. The Windows-only integration
 budget exception preserves the tighter 2.5 s bound on other platforms.
 
-The strict E2E rerun now passes 64/64 on reviewed code based on `b687b5e`.
+The strict E2E rerun now passes 64/64 on reviewed code based on `51ef05a`.
 The stopped-model check requires model_unavailable; no permissive timeout
 alternative remains. Fresh image IDs and results are archived under `hasil/`;
 the earlier run is retained under `hasil/before-connect-timeout-fix/`.

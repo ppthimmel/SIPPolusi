@@ -69,7 +69,7 @@ mid-range preferences (93.3% → 98.3% reached at α=0.5 on perturbed fields).
 ## Results
 
 Run [`20261103T081938Z-scalarized-bike-v1-6eab87d4`](20261103T081938Z-scalarized-bike-v1-6eab87d4/summary.md),
-commit `6efe87f` with a clean tree, seed 42, 87,043 parameters. It took 2 h 49 min on CPU. Each further run gets its
+commit `4958c5f` with a clean tree, seed 42, 87,043 parameters. It took 2 h 49 min on CPU. Each further run gets its
 own folder here, with a generated `summary.md`.
 
 **The selected checkpoint is the warm start (update 0): PPO on the scalarized reward did not improve validation

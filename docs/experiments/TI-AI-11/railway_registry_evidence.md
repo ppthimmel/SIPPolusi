@@ -66,7 +66,7 @@ an unbiased estimate.
 - PM2.5: `scripts/verify_model_packages.py spatial` on the downloaded bundle passes (`spatial_pm25_smoke_test.json`):
   package verified, checkpoint loaded by `load_model`, compatibility `compatible`. Python 3.12, torch 2.15 CPU.
 - NO2: the LightGBM serving fit uploaded to `incoming/spatial/no2/serving_no2_lightgbm_seed42_20261103_8e1d6724/`
-  (commit `8e1d672`, no fold) packages as `ds-v0.3.0-f658e5d2feb9` and loads the same way (`spatial_no2_package.json`,
+  (commit `10586bc`, no fold) packages as `ds-v0.3.0-f658e5d2feb9` and loads the same way (`spatial_no2_package.json`,
   `spatial_no2_smoke_test.json`). Its `metrics.json` says `not_evaluated` (a serving fit; evaluation is on separate
   LOSO checkpoints). It is **not registered** yet.
 - Route policy: the registry-side check compares file hashes through the registry. The container has no PyTorch,

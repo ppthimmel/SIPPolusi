@@ -2,7 +2,7 @@
 
 Panduan yang diverifikasi: [`ci-cd.md`](ci-cd.md). Definisi workflow:
 [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml).
-Basis: cabang `TI-DO-06` dari `dev` @ `4a7140f`, PR
+Basis: cabang `TI-DO-06` dari `dev` @ `717c387`, PR
 [#60](https://github.com/ppthimmel/SIPPolusi/pull/60), 27 Oktober 2026 (WIB).
 Runner: `ubuntu-latest` GitHub Actions, Python 3.11.
 
@@ -18,12 +18,12 @@ pada percobaan pertamanya, bukan kegagalan yang dibuat-buat.
 
 | Run | Commit | Hasil | Tahap gagal | Penyebab | Perbaikan |
 |---|---|---|---|---|---|
-| [40408597982](https://github.com/ppthimmel/SIPPolusi/actions/runs/40408597982) | `983f5e9` | gagal | test (backend, data-worker) | lihat bagian 2 | `9763dab`, `e2ea3db` |
-| [40409073380](https://github.com/ppthimmel/SIPPolusi/actions/runs/40409073380) | `e2ea3db` | gagal | test (backend) | solver baseline tetap berjalan >1 s setelah dibatalkan: daftar `Edge` dibangun sebelum pemeriksaan token pertama | `b7005b6` |
-| [40409506351](https://github.com/ppthimmel/SIPPolusi/actions/runs/40409506351) | `b7005b6` | gagal | regression | compose menolak berjalan: `env file src/frontend/.env not found` (compose membaca `env_file` semua service) | `b8c7e3d` |
-| [40410071193](https://github.com/ppthimmel/SIPPolusi/actions/runs/40410071193) | `b8c7e3d` | gagal | test (backend) | batas waktu mock `0.153 s < 0.15` gagal tipis di runner bersama | `f3ba277` |
-| [40410450094](https://github.com/ppthimmel/SIPPolusi/actions/runs/40410450094) | `f3ba277` | gagal | regression | lihat bagian 3 | `804c4d0` |
-| [40411314491](https://github.com/ppthimmel/SIPPolusi/actions/runs/40411314491) | `804c4d0` | **lulus** | – | – | – |
+| [40408597982](https://github.com/ppthimmel/SIPPolusi/actions/runs/40408597982) | `76e11f2` | gagal | test (backend, data-worker) | lihat bagian 2 | `551c34b`, `4a47295` |
+| [40409073380](https://github.com/ppthimmel/SIPPolusi/actions/runs/40409073380) | `4a47295` | gagal | test (backend) | solver baseline tetap berjalan >1 s setelah dibatalkan: daftar `Edge` dibangun sebelum pemeriksaan token pertama | `9706ada` |
+| [40409506351](https://github.com/ppthimmel/SIPPolusi/actions/runs/40409506351) | `9706ada` | gagal | regression | compose menolak berjalan: `env file src/frontend/.env not found` (compose membaca `env_file` semua service) | `65b6a4c` |
+| [40410071193](https://github.com/ppthimmel/SIPPolusi/actions/runs/40410071193) | `65b6a4c` | gagal | test (backend) | batas waktu mock `0.153 s < 0.15` gagal tipis di runner bersama | `4511d76` |
+| [40410450094](https://github.com/ppthimmel/SIPPolusi/actions/runs/40410450094) | `4511d76` | gagal | regression | lihat bagian 3 | `f31a682` |
+| [40411314491](https://github.com/ppthimmel/SIPPolusi/actions/runs/40411314491) | `f31a682` | **lulus** | – | – | – |
 
 ## 2. Contoh run gagal: tahap test
 
@@ -59,7 +59,7 @@ FAILED tests/test_cancel.py::test_mock_search_does_not_block_the_timeout - asser
 Penyebabnya: solver mock membangun adjacency seluruh input (±0,4 s untuk
 grid uji 400 × 400, lebih lama di runner) sebelum memeriksa token pembatalan
 pertama, sehingga pencarian yang sudah *timeout* tetap menghitung. Perbaikan
-`9763dab` dan `b7005b6` memeriksa token setiap `CHECK_EVERY` (1024) item
+`551c34b` dan `9706ada` memeriksa token setiap `CHECK_EVERY` (1024) item
 selama persiapan input, sama seperti yang sudah dilakukan baseline saat
 membangun router.
 
@@ -109,7 +109,7 @@ berjalan pada basis data kosong tanpa skema dan ikut menguji perilaku tersebut.
 ## 4. Contoh run lulus
 
 Run [40411314491](https://github.com/ppthimmel/SIPPolusi/actions/runs/40411314491),
-commit `804c4d0`, 4 menit dari awal sampai `ci-passed`.
+commit `f31a682`, 4 menit dari awal sampai `ci-passed`.
 
 | Job | Hasil | Isi |
 |---|---|---|

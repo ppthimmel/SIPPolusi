@@ -1,7 +1,7 @@
 # Verifikasi TI-SE-01 — kontrak data bersama
 
 Tanggal: **27 Oktober 2026**. Branch `TI-SE-01`, baseline sebelum perubahan
-`1f7692e`. Implementasi dan bukti ini belum di-commit pada saat verifikasi.
+`2f07144`. Implementasi dan bukti ini belum di-commit pada saat verifikasi.
 
 ## Artefak dan acceptance criteria
 
@@ -84,11 +84,11 @@ sebelum diperbaiki. Review terpisah tidak menemukan isu P0/P1.
 1. `solver/tests/test_model_service.py::test_unavailable_model`: koneksi ke port
    localhost tertutup berakhir sebagai `model_timeout`, sedangkan uji berharap
    `model_unavailable`. Gagal pula ketika uji dijalankan sendiri pada salinan
-   source HEAD `1f7692e` tanpa perubahan task ini.
+   source HEAD `2f07144` tanpa perubahan task ini.
 2. `public_api/tests/test_examples.py::test_examples_are_what_the_api_answers`:
    fixture rute menggunakan `travel_time_min=8.462`, hasil lokal `8.461`.
    Perbandingan fixture identik gagal pada salinan backend **dan worker** HEAD
-   `1f7692e` dengan PostGIS yang sama. Contoh tersimpan tetap valid terhadap
+   `2f07144` dengan PostGIS yang sama. Contoh tersimpan tetap valid terhadap
    kontrak dan tetap dibaca frontend; file contoh tidak ditulis ulang untuk
    menyembunyikan perbedaan pembulatan ini.
 
@@ -153,7 +153,7 @@ komunitas agregat karena melebihi 5.000 node. `git diff --check` bersih.
 
 ## Pembaruan PR — 28 Oktober 2026
 
-PR #70 menargetkan dev. Perubahan dev sampai `9ee84d3` digabung ke branch ini;
+PR #70 menargetkan dev. Perubahan dev sampai `81fef6b` digabung ke branch ini;
 konflik penambahan test_cache_flow diselesaikan dengan mempertahankan uji kedua
 branch. Bundle skema dan corpus disinkronkan dengan metadata.estimation pada
 keluaran rute serta source.downscaling_fallback pada input solver dari dev.

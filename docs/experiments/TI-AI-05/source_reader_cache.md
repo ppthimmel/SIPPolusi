@@ -20,20 +20,20 @@ pembaruan berkas. Reader mutable tidak ditujukan untuk berbagi antar-thread.
 Cache sumber baru dipublikasikan setelah seluruh pemuatan berhasil; kegagalan
 dapat dicoba kembali tanpa snapshot parsial.
 
-Integrasi `dev` pada `eeb99c3` mempertahankan hook pemuat `StoreSourceReader`:
+Integrasi `dev` pada `2efa1af` mempertahankan hook pemuat `StoreSourceReader`:
 sumber PostgreSQL tidak dialihkan ke Parquet. Snapshot dipakai antar-tile pada
 jendela yang sama dan dibuang saat jendela berubah, sesuai batas riwayat loader.
 Regresi tambahan memeriksa pemakaian ulang dan pemuatan data baru pada jendela
 berikutnya. Benchmark setelah integrasi kembali menghasilkan 46 pembacaan dan
 seluruh frame/fingerprint identik dengan baseline.
 
-Catatan 2026-11-09: sejak `5e5c9bf` Worker di Railway membaca fitur dari *feature store*
+Catatan 2026-11-09: sejak `94f4166` Worker di Railway membaca fitur dari *feature store*
 PostgreSQL lewat `StoreSourceReader` (subkelas `SourceReader` yang memakai cache antar-tile yang sama).
 Pembacaan Parquet di bawah berlaku untuk run luring atau bila `SPATIAL_FEATURE_ROOT` diatur.
 
 ## Verifikasi
 
-Baseline diambil dari implementasi pada `f3e0b78` sebelum perubahan. Benchmark
+Baseline diambil dari implementasi pada `f609d30` sebelum perubahan. Benchmark
 memakai sumber ds-v0.3.0 asli, empat tile tersebar pada domain aktif, bentuk halo
 dan interior, serta 76 sel bersama untuk meniru tambahan grid sensor. Ada delapan
 permintaan berbeda dengan riwayat 24 jam, 28 September 2026 13:00 sampai sebelum
@@ -76,7 +76,7 @@ hasil pemilihan `.loc` sebelumnya tanpa perbedaan.
 Dari root repo, aktifkan environment Worker dan set `PYTHONPATH=src/data_worker`.
 Ambil baseline pada revisi sebelum perubahan, lalu bandingkan pada revisi baru:
 salin script benchmark dari revisi baru ke checkout baseline terlebih dahulu,
-karena script tersebut belum ada pada `f3e0b78`. Gunakan lokasi keluaran baseline
+karena script tersebut belum ada pada `f609d30`. Gunakan lokasi keluaran baseline
 yang sama/absolut jika kedua checkout berada di direktori berbeda.
 
 ```powershell

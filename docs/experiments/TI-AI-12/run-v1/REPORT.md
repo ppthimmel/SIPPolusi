@@ -1,6 +1,6 @@
 # Benchmark berpasangan v1 — 13 November 2026
 
-Run menyelesaikan 50 pasangan OD × 3 preferensi pada satu field IDW historis. PIC A dan weighted Dijkstra memakai graf, bobot, OD dan preferensi yang sama. [Protokol](../benchmark-protocol.md) dan kode `fb4faa4` dibekukan sebelum run; [manifest](manifest.json) menyimpan input, 50 pasangan dan sampling. Proses selesai dengan exit code 0 setelah 50/50 pasangan.
+Run menyelesaikan 50 pasangan OD × 3 preferensi pada satu field IDW historis. PIC A dan weighted Dijkstra memakai graf, bobot, OD dan preferensi yang sama. [Protokol](../benchmark-protocol.md) dan kode `d368ce7` dibekukan sebelum run; [manifest](manifest.json) menyimpan input, 50 pasangan dan sampling. Proses selesai dengan exit code 0 setelah 50/50 pasangan.
 
 | Ukuran | PIC A | Weighted Dijkstra |
 |---|---:|---:|
@@ -21,6 +21,6 @@ Sampel OD baru tidak beririsan dengan 250 pasangan TI-AI-11; kedua titik masing-
 - [Hasil per permintaan](scenarios.jsonl.gz), [ringkasan latensi](summary.json), dan [ringkasan kualitas](quality-summary.json). Jalankan `python scripts/summarize_ti_ai12.py docs/experiments/TI-AI-12/run-v1/scenarios.jsonl.gz` untuk menghitung ulang ringkasan kualitas; hanya pasangan lengkap dipakai (50/50 pada run ini).
 - Python 3.11.18, PyTorch 2.15.0+cpu, satu thread, Linux WSL2; image Data Worker `sha256:ce0b1db66e998cdd73cf0a90dfb138b028ce2c922740d0d8e34a13b8fe152496`, host Docker 16 CPU dan 16.643.186.688 byte memori. Identitas image tidak menjamin waktu yang sama pada hardware lain.
 - CSV yang dipakai kini dibekukan di [`inputs/idw-20260929.csv.gz`](../inputs/idw-20260929.csv.gz). Fixture awal dibuat dari parquet asli yang hash-nya diverifikasi terhadap manifest TI-AI-11 menggunakan `scripts/prepare_ti_ai11_route_fixture.py`; lihat [petunjuk reload](../../TI-AI-11/container-verification.md). Script benchmark menolak CSV jika hash berbeda. Parquet asli dan image tidak disimpan di repositori, sehingga membangun ulang field dan lingkungan sepenuhnya masih memerlukan artefak tersebut.
-- Jalankan pada checkout commit `fb4faa4` dalam image tersebut dengan repository di `/repo`, fixture di `/fixture`, `PYTHONPATH=/repo`, dan `python scripts/benchmark_ti_ai12.py --weights /fixture/weights.csv --out <direktori-baru> --revision fb4faa4 --image-id ce0b1db66e99`. Waktu dapat berubah antar run; jangan menimpa artefak ini.
+- Jalankan pada checkout commit `d368ce7` dalam image tersebut dengan repository di `/repo`, fixture di `/fixture`, `PYTHONPATH=/repo`, dan `python scripts/benchmark_ti_ai12.py --weights /fixture/weights.csv --out <direktori-baru> --revision d368ce7 --image-id ce0b1db66e99`. Waktu dapat berubah antar run; jangan menimpa artefak ini.
 
 **Koreksi ringkasan setelah review:** p95 dihitung ulang dari hasil per skenario dengan *nearest rank* (`ceil(0,95 × n)`), bukan indeks pada kode run semula. Input dan hasil per skenario tidak diubah. Untuk memeriksa ringkasan waktu ini pada checkout saat ini, jalankan `python scripts/summarize_ti_ai12_latency.py docs/experiments/TI-AI-12/run-v1/scenarios.jsonl.gz`.

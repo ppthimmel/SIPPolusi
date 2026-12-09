@@ -5,7 +5,7 @@ The scalarized approach (PIC A) is reported in [`scalarized/`](scalarized/README
 Five independent policies, one per `alpha` (0, 0.25, 0.5, 0.75, 1; `beta = 1 - alpha`),
 trained with PPO on environment `route-env-1`, graph `jakarta-20261005`, bike mode. Code:
 [`route_model/morl`](../../../src/backend/route_model/morl/README.md). Set
-`20261102T145533Z-multi-policy-bike-v1-201e7d41`, commit `7c0df73` with a clean tree.
+`20261102T145533Z-multi-policy-bike-v1-201e7d41`, commit `e2c0b23` with a clean tree.
 
 **The set reaches the destination on 98.8% of validation episodes, but on the real IDW
 fields it gives no benefit over the fastest route.** Its routes are 0.5-0.8% slower and
@@ -79,7 +79,7 @@ across members.
 
 **The stopped run.** The first attempt (`stopped-run/`) stopped at update 165 of α=0.5, with
 `Memory growth: RSS rose 644 MB in 50 updates`. It was a false alarm: on this machine RSS
-rises by about 1 GB for about 25 updates and comes back. Commit `7c0df73` makes the guard
+rises by about 1 GB for about 25 updates and comes back. Commit `e2c0b23` makes the guard
 watch the lowest RSS instead, and replaying the stopped run's memory series through it
 raises no alarm. The same commit raised validation from 60 to 150 pairs, so all members
 were trained again.

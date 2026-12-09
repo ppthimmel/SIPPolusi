@@ -318,7 +318,7 @@ gateway.
 ## Hasil di Railway
 
 Environment **development**, 27 Oktober 2026 (UTC). Gateway dari branch ini
-(commit `9885c00`) di-deploy dengan
+(commit `3219558`) di-deploy dengan
 `railway up --service gateway --environment development --ci` dari akar
 repositori; build Railway menjalankan `tests/run.sh` (98 lulus) sebelum deploy.
 Variabel gateway: `CACHE_API_UPSTREAM=http://cache-api.railway.internal:8000`

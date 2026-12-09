@@ -185,7 +185,7 @@ dan memverifikasi hash pada cache lokal `SPATIAL_MODEL_CACHE`.
 ## Inferensi dan cache
 
 Worker membaca 24 jam sensor dengan QC/hourly aggregation yang sama dengan baseline.
-Sejak commit `5e5c9bf`, fitur lingkungan dibaca dari *feature store* PostgreSQL yang diisi siklus setiap jam
+Sejak commit `94f4166`, fitur lingkungan dibaca dari *feature store* PostgreSQL yang diisi siklus setiap jam
 (skema `features`, `StoreSourceReader` pada `inference/runtime.py`, aturan *as-of* sama dengan `SourceReader`). `SPATIAL_FEATURE_ROOT`, bila diatur, menunjuk
 keluaran preprocessing (`dataset_processed`) sebagai gantinya, untuk run luring dan reproduksi; image Worker tidak
 memuat `dataset_processed`.

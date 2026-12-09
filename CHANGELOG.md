@@ -68,8 +68,8 @@ Format: `- YYYY-MM-DD — <PR atau perintah>: <apa yang berubah dan alasannya>. 
   - Header alamat klien dapat diatur per platform (`GATEWAY_CLIENT_ADDRESS_HEADER`, `FRONTEND_CLIENT_ADDRESS_HEADER`):
     `X-Forwarded-For` (bawaan, Cloud Run) atau `X-Real-IP` (Railway).
   - Snapshot: perbarui setelah *deploy* (secret baru pada kedua layanan, tag dan digest image).
-- 2026-12-01, 11.06–11.21 UTC — *deploy* CI dari merge PR #130 (`3c2d708`): semua image aplikasi dibangun ulang, frontend
-  dengan `npm ci`. Menggantikan *deploy* `349f163` yang gagal. Snapshot: diperbarui bersama perbaikan gateway di atas.
+- 2026-12-01, 11.06–11.21 UTC — *deploy* CI dari merge PR #130 (`d5a2c89`): semua image aplikasi dibangun ulang, frontend
+  dengan `npm ci`. Menggantikan *deploy* `266e93d` yang gagal. Snapshot: diperbarui bersama perbaikan gateway di atas.
 - 2026-12-01, 10.26–10.31 UTC — `gcloud sql instances patch sippolusi-db --tier=db-g1-small` (langsung di GCP, atas
   keputusan pemilik): Cloud SQL dari `db-f1-micro` (CPU bersama, 0,6 GB) ke `db-g1-small` (CPU bersama, 1,7 GB).
   - Alasan: memori basis data terus 100 %. Pada 10.03–10.05 UTC heatmap yang di-*zoom out* melewati
@@ -84,7 +84,7 @@ Format: `- YYYY-MM-DD — <PR atau perintah>: <apa yang berubah dan alasannya>. 
   tanpa perubahan konfigurasi.
 - 2026-12-01 — PR #130: `src/frontend/Dockerfile` menyalin `package-lock.json` dan memakai `npm ci`, sehingga image
   frontend dibangun persis dari versi yang dikunci (misalnya `rollup` 4.64.0, bukan versi terbaru saat build). Alasan:
-  isu terbuka 3, *deploy* `349f163` gagal. Frontend kini hanya memakai npm: `pnpm-lock.yaml` dihapus dan diabaikan
+  isu terbuka 3, *deploy* `266e93d` gagal. Frontend kini hanya memakai npm: `pnpm-lock.yaml` dihapus dan diabaikan
   git, supaya kedua *lockfile* tidak menyimpang dan membuat `npm ci` gagal.
   - Kedua *lockfile* tidak identik: 30 dari 130 paket berbeda. `package-lock.json` mengunci versi yang sedikit lebih
     lama, misalnya `rollup` 4.64.0 (pnpm 4.68.8, ditambah 25 paket platform `@rollup/rollup-*`), `postcss` 8.5.29
@@ -135,10 +135,10 @@ Rilis final untuk penyerahan proyek. Versi setiap layanan dan model: [manifest](
    protection; riwayat SPKU, riwayat siklus, dan registry MLflow tidak dapat dipulihkan bila instance hilang
    (runbook, bagian 1). Keputusan pemilik.
 2. **Budget alert belum dipasang.** Hanya pemilik akun billing yang dapat membuatnya.
-3. **Build image frontend tidak dapat direproduksi; deploy CI `349f163` gagal karenanya.**
+3. **Build image frontend tidak dapat direproduksi; deploy CI `266e93d` gagal karenanya.**
    - `src/frontend/Dockerfile` hanya menyalin `package.json` lalu menjalankan `npm install`, sehingga
      `package-lock.json` (yang mengunci `rollup` 4.64.0) diabaikan dan setiap build mengambil versi terbaru.
-   - Build `349f163` berjalan dua menit setelah `rollup` 4.69.2 terbit (08.41.59 UTC), sebelum *tarball*-nya tersedia
+   - Build `266e93d` berjalan dua menit setelah `rollup` 4.69.2 terbit (08.41.59 UTC), sebelum *tarball*-nya tersedia
      di CDN npm (HTTP 404). Commit itu sendiri tidak mengubah frontend, dan produksi tetap di `61d63e9` (kode aplikasi
      sama).
    - Diperbaiki di PR #130 (lihat "Setelah pembekuan"): `package-lock.json` disalin dan dipasang dengan `npm ci`.
