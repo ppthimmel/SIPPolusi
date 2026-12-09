@@ -169,7 +169,7 @@ The tables above can be checked from this folder:
 |---|---|
 | [`results/results.csv`](results/results.csv) | Every metric (n, MAE, RMSE, R², bias) per target, protocol, model and split, written by the notebook run |
 | [`results/summary.csv`](results/summary.csv), [`results/report.csv`](results/report.csv) | Derived from `results.csv` with the notebook's summary cell (section 7) at this commit |
-| [`snapshot/manifest.json`](snapshot/manifest.json) | Snapshot manifest: input and output hashes, counts, code commit `c862c25` |
+| [`snapshot/manifest.json`](snapshot/manifest.json) | Snapshot manifest: input and output hashes, counts, code commit `caaa113` (rewritten as `c862c25`) |
 | [`snapshot/CHECKSUMS.sha256`](snapshot/CHECKSUMS.sha256) | SHA-256 of every snapshot file (the notebook checks these before training) |
 | [`snapshot/config.toml`](snapshot/config.toml), [`snapshot/split_spec.json`](snapshot/split_spec.json), [`snapshot/split_stats.md`](snapshot/split_stats.md), [`snapshot/exclusion_rules.md`](snapshot/exclusion_rules.md) | Blocks, groups, station split, label rules and exclusion counts |
 | [`snapshot/leakage_report.json`](snapshot/leakage_report.json), [`.md`](snapshot/leakage_report.md) | The 8 leakage checks, all passed |

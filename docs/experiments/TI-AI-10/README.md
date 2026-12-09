@@ -161,7 +161,7 @@ The test split was not read again and no policy was run.
   and every value already published is unchanged, including the rule in `decide()` and the outcome.
 - `scenarios.jsonl` is now compressed. Uncompressed, it matches the original of `a0d55d7` byte for byte
   (SHA-256 `b37d79f5…`, in `summaries_rebuilt_from` of `manifest.json`).
-- `manifest.json` keeps `ed6b93f` as the commit that produced the routes.
+- `manifest.json` keeps `2c2813d` (rewritten as `ed6b93f`) as the commit that produced the routes.
 
 ## Reuse
 

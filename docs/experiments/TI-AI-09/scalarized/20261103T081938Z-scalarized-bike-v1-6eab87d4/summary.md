@@ -2,7 +2,7 @@
 
 - **Status:** `early_stopped`: No validation improvement in 5 evaluations
 - **Algorithm:** `ppo-scalarized-1`; seed 42; 87,043 parameters; config SHA-256 `6eab87d402d9`
-- **Code:** commit `4958c5fb695822962635d6aa6d63f6f4126c8f64`, uncommitted changes: False
+- **Code:** commit `6efe87f826fff341fadef47d74d8b1b7f39a064c` (rewritten as `4958c5f`), uncommitted changes: False
 - **Graph:** `jakarta-20261005`, bike; fields manifest SHA-256 `7329a154a9fa`; OD set SHA-256 `a420b08fd3b7`
 - **Progress:** 150 updates, 307,200 environment steps, 4,001 episodes
 - **Selection:** validation mean_return (greedy policy; failure = -failure_return), split `val`, α ∈ [0.0, 0.25, 0.5, 0.75, 1.0]; test split loaded: False
