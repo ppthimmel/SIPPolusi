@@ -13,9 +13,9 @@ menggambarkan keadaan terkini (`generated_at`). Perubahan sesudah 08.51 UTC ada 
 > keadaan sebelum itu.
 
 **Commit yang berjalan.** Image aplikasi dibangun CI dari commit `61d63e97c471` (merge PR #128) dan diberi tag SHA
-lengkapnya. Kepala `dev` saat pembekuan adalah `349f163` (merge PR #129). Selisih keduanya hanya `scripts/gcp/` dan
-dokumentasi, tanpa kode aplikasi (`git diff --stat 61d63e9 349f163 -- . ':!docs' ':!scripts/gcp' ':!*.md'` kosong):
-konfigurasi dari #129 sudah diterapkan manual pada 1 Desember, dan *deploy* CI untuk `349f163` gagal saat build image
+lengkapnya. Kepala `dev` saat pembekuan adalah `266e93d` (merge PR #129). Selisih keduanya hanya `scripts/gcp/` dan
+dokumentasi, tanpa kode aplikasi (`git diff --stat f652812 266e93d -- . ':!docs' ':!scripts/gcp' ':!*.md'` kosong):
+konfigurasi dari #129 sudah diterapkan manual pada 1 Desember, dan *deploy* CI untuk `266e93d` gagal saat build image
 frontend, karena Dockerfile-nya mengabaikan `package-lock.json` (lihat [CHANGELOG](../../../CHANGELOG.md), isu
 terbuka 3). Image observability dibangun manual dari commit
 `45e7592bf2ed` (26 November, PR #116).
@@ -36,7 +36,7 @@ Image: `asia-southeast2-docker.pkg.dev/sippolusi/sippolusi/<nama>:<tag>`.
 | Pengemasan model rute | Cloud Run Job `package-route` (manual, sekali) | `cache-api:latest` | `sha256:fabd6e6f9ce8…` | — | 2 vCPU, 4 GiB | — |
 | Grafana | Cloud Run `observability` | `grafana:45e7592bf2ed` | `sha256:96c6615fb17d…` | `observability-00010-jxq` | 1 vCPU, 512 MiB, 0–1, per request | publik, wajib login |
 | Pushgateway | Cloud Run `pushgateway` | `pushgateway:45e7592bf2ed` | `sha256:6438e857fec5…` | `pushgateway-00007-7fl` | 1 vCPU, 128 MiB, 0–1 | internal |
-| Prometheus, Alertmanager, stackdriver_exporter, blackbox_exporter | VM `observability-vm` (e2-small, `cos-stable-121-18867-652-94`, disk 10 GB standard, IP internal 10.184.0.2, tanpa IP publik) | `prometheus:45e7592bf2ed`, `alertmanager:45e7592bf2ed`, `prom/blackbox-exporter:v0.29.0`, `prometheuscommunity/stackdriver-exporter:v0.19.0` | — | *startup script* sha256 `0b8f060a840c…` = `scripts/gcp/observability-vm/startup.sh` @ `349f163` | | VPC saja |
+| Prometheus, Alertmanager, stackdriver_exporter, blackbox_exporter | VM `observability-vm` (e2-small, `cos-stable-121-18867-652-94`, disk 10 GB standard, IP internal 10.184.0.2, tanpa IP publik) | `prometheus:45e7592bf2ed`, `alertmanager:45e7592bf2ed`, `prom/blackbox-exporter:v0.29.0`, `prometheuscommunity/stackdriver-exporter:v0.19.0` | — | *startup script* sha256 `0b8f060a840c…` = `scripts/gcp/observability-vm/startup.sh` @ `266e93d` | | VPC saja |
 
 `seed-graph` dan `package-route` memakai `:latest`, yang dipindahkan `scripts/gcp/retag-latest.sh` setelah setiap
 *deploy* berhasil; digest di atas adalah tujuan `:latest` saat pembekuan.
@@ -55,7 +55,7 @@ Image: `asia-southeast2-docker.pkg.dev/sippolusi/sippolusi/<nama>:<tag>`.
 | NO₂ (versi sebelumnya) | `spatial-downscaling-no2` v1 (LightGBM) | `ds-v0.3.0-f658e5d2feb9` | `99ab5fcedd1752c0e33067792173c264e0bf145266ce403852b611d8c0048c52` | 1.1.0, `ds-v0.3.0` | tidak (*rollback*: pindahkan alias `production` ke v1) |
 
 Confidence: berbasis galat LOSO (PR #123/#125), tabel `src/data_worker/spatial_model/configs/confidence.json` @
-`349f163`, ambang provisional.
+`266e93d`, ambang provisional.
 
 ## Data
 
@@ -71,11 +71,11 @@ Confidence: berbasis galat LOSO (PR #123/#125), tabel `src/data_worker/spatial_m
 
 | Item | Sumber yang dibekukan |
 |---|---|
-| Layanan, job, VM, jaringan | `scripts/gcp/deploy.sh` @ `349f163`; keadaan terbaca di `config-snapshot.json` |
+| Layanan, job, VM, jaringan | `scripts/gcp/deploy.sh` @ `266e93d`; keadaan terbaca di `config-snapshot.json` |
 | Secret yang dibutuhkan (nama saja) | [`secrets.template.md`](secrets.template.md) |
-| NGINX | `src/gateway/nginx.conf`, `src/gateway/templates/default.conf.template` @ `61d63e9` (dalam image `gateway`): batas 20 rute/menit, 60 heatmap/menit, 60 geocoding/menit per klien |
+| NGINX | `src/gateway/nginx.conf`, `src/gateway/templates/default.conf.template` @ `f652812` (dalam image `gateway`): batas 20 rute/menit, 60 heatmap/menit, 60 geocoding/menit per klien |
 | Observability | `src/observability/` @ `45e7592bf2ed` (image), aturan alert `prometheus/rules/sippolusi.rules.yml` (16 alert, 12 aturan rekaman) |
-| CI/CD | `.github/workflows/ci.yml`, `deploy-gcp.yml` @ `349f163`; Workload Identity `github/sippolusi-dev` hanya menerima `deploy-gcp.yml` di `refs/heads/dev` |
+| CI/CD | `.github/workflows/ci.yml`, `deploy-gcp.yml` @ `266e93d`; Workload Identity `github/sippolusi-dev` hanya menerima `deploy-gcp.yml` di `refs/heads/dev` |
 | Frontend build | `VITE_GPS_SPOOF=on` (sementara untuk evaluasi, `deploy-gcp.yml`) |
 
 ## Log dan bukti

@@ -50,10 +50,10 @@ di seluruh sesi. Nomor versi atau commit aktual untuk sesi tidak tercatat dalam
 bukti yang tersedia di laporan ini, sehingga kesamaan versi belum dapat diverifikasi.
 Menurut [review PR #126](https://github.com/ppthimmel/SIPPolusi/pull/126#discussion_r4749889263),
 riwayat Cloud Run menunjukkan frontend `frontend-00014-xvj` dan cache API
-`cache-api-00020-4xr` (commit `061ece2`) dari 29 November pukul 14.11 WIB
+`cache-api-00020-4xr` (commit `e180d1c`) dari 29 November pukul 14.11 WIB
 hingga 30 November. Sebelumnya, pada 29 November pukul 13.41–14.11 WIB,
-revisinya `frontend-00013-8p2` dan `cache-api-00019-g9l` (commit `e6443c8`),
-dan sebelum itu `frontend-00012-qsz` dan `cache-api-00018-j6g` (commit `aed1d35`).
+revisinya `frontend-00013-8p2` dan `cache-api-00019-g9l` (commit `511575a`),
+dan sebelum itu `frontend-00012-qsz` dan `cache-api-00018-j6g` (commit `d3df86b`).
 Waktu mulai setiap sesi belum dicocokkan dengan riwayat ini, dan versi model,
 jaringan jalan, serta konfigurasi tiap sesi belum terverifikasi.
 

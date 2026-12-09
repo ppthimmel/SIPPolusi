@@ -1,7 +1,7 @@
 # TI-AI-10 evaluation of the multi-policy set against the fastest route
 
 The set of [TI-AI-09 PIC B](../TI-AI-09/README.md), on unseen OD pairs and time windows, under the
-[protocol](PROTOCOL.md) committed before the test split was read (`2c2813d`). Run once, from a clean tree;
+[protocol](PROTOCOL.md) committed before the test split was read (`ed6b93f`). Run once, from a clean tree;
 the evaluation took 6 minutes on one CPU thread of an Apple M4. PIC A and PIC C are outside this evaluation.
 
 ## Decision: `conditional_candidate`
@@ -159,9 +159,9 @@ The test split was not read again and no policy was run.
 - `summary.json` and `decision.json` also report the optimum's EAI-04 and EAI-05. This comparison was not in the protocol:
   it explains the result and has no part in the decision. Both files were rebuilt from the recorded routes with `--rebuild`,
   and every value already published is unchanged, including the rule in `decide()` and the outcome.
-- `scenarios.jsonl` is now compressed. Uncompressed, it matches the original of `1e070e8` byte for byte
+- `scenarios.jsonl` is now compressed. Uncompressed, it matches the original of `a0d55d7` byte for byte
   (SHA-256 `b37d79f5…`, in `summaries_rebuilt_from` of `manifest.json`).
-- `manifest.json` keeps `2c2813d` as the commit that produced the routes.
+- `manifest.json` keeps `ed6b93f` as the commit that produced the routes.
 
 ## Reuse
 

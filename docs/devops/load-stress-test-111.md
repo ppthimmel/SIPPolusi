@@ -1,7 +1,7 @@
 # Uji beban dan uji tekanan `POST /v1/routes` (issue #111) — laporan uji 1 Desember 2026
 
 Issue #111. Uji pertama dijalankan 1 Desember 2026 pukul 13.11–13.24 UTC (20.11–20.24 WIB) terhadap gateway
-produksi GCP di commit `5f25053` (merge PR #131). Alat uji: [`tests/load/`](../../tests/load/README.md). Hasil mentah:
+produksi GCP di commit `e30fc65` (merge PR #131). Alat uji: [`tests/load/`](../../tests/load/README.md). Hasil mentah:
 [`tests/load/results/20261201T131145Z/`](../../tests/load/results/20261201T131145Z).
 
 **Ringkasan.** Uji **dihentikan di tengah fase *normal*** (1 req/s). Pada fase itu 28 dari 682 permintaan
@@ -53,7 +53,7 @@ lingkungan dan tidak pernah dicetak atau disimpan.
 
 | Cek | Hasil |
 |---|---|
-| CI "CI" untuk `5f25053` di `dev`, termasuk job `deploy / gcp / deploy / cloud run` | sukses, deploy selesai 13.00.52 UTC |
+| CI "CI" untuk `e30fc65` di `dev`, termasuk job `deploy / gcp / deploy / cloud run` | sukses, deploy selesai 13.00.52 UTC |
 | Image Cloud Run `gateway` dan `frontend` | bertag `5f25053d7289322b2745ecc31257d469bcbdca33` |
 | 15 `POST /v1/routes` serentak dari satu mesin tanpa header khusus | 7× 200, 8× 429 (harapan ±6/9) |
 | 15 permintaan serentak, masing-masing dengan `X-Real-IP` palsu yang berbeda | 6× 200, 9× 429: tetap dibatasi |

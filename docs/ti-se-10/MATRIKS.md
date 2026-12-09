@@ -2,7 +2,7 @@
 
 Dihasilkan oleh `tests/e2e/report.py` dari eksekusi 2026-10-27T13:10:02+00:00 – 2026-10-27T13:12:39+00:00 (UTC): **63/63 pemeriksaan lulus**. Versi lengkap di [hasil/versions.json](hasil/versions.json).
 
-- Commit: `e56ea81` (feat/ti-se-10)
+- Commit: `0d13c73` (feat/ti-se-10)
 - Dataset: `c9503fc53769`, graf `jakarta-20261005`, ground truth 2026-10-26T12:00Z, 2026-10-26T13:00Z, 2026-10-26T14:00Z
 - Basis data: PostgreSQL 18.6 (Debian 18.6-1.pgdg13+2) on x86_64-pc-linux-
 

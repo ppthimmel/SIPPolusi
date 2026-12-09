@@ -39,7 +39,7 @@ dengan `--allow-overlap`. `smoke` mengirim 3 permintaan biasa dari mesin ini, ta
 | `peak-1…8` | 2 req/s (7.200 rute/jam), ×1,5 per tahap | 2 menit per tahap | beban puncak, dinaikkan sampai kondisi berhenti (sistem gagal) |
 
 Profil ini berlaku sejak uji 2 Desember 2026 (laporan versi 2). Uji 1 Desember (versi 1) memakai `normal` dan `peak`
-masing-masing ≥ 1.000 permintaan (1 dan 2 req/s), lalu `stress-1…6` mulai 3 req/s; alatnya ada di commit `4d081f2`.
+masing-masing ≥ 1.000 permintaan (1 dan 2 req/s), lalu `stress-1…6` mulai 3 req/s; alatnya ada di commit `fb1333d`.
 
 | Versi | Tanggal | Laporan | Hasil |
 |---|---|---|---|

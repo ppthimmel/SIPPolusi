@@ -7,7 +7,7 @@ menetapkan urutan dan pemeriksaannya. Untuk stack lokal, lihat
 [`docs/software/technical-runbook.md`](../software/technical-runbook.md).
 
 **Prasyarat:** `gcloud` masuk dengan akun admin proyek; *working tree* bersih pada commit yang dipulihkan (keadaan
-beku: `349f163`); `export PROJECT_NUMBER=87531247158`. Jangan pernah menampilkan atau menulis nilai secret: buat dan
+beku: `266e93d`); `export PROJECT_NUMBER=87531247158`. Jangan pernah menampilkan atau menulis nilai secret: buat dan
 baca hanya lewat stdin ([templat](freeze/secrets.template.md)).
 
 ## 1. Apa yang dapat dipulihkan

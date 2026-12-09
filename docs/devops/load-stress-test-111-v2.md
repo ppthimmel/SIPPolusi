@@ -2,8 +2,8 @@
 
 | Versi | Tanggal uji | Versi sistem | Hasil singkat | Laporan |
 |---|---|---|---|---|
-| 1 | 1 Desember 2026, 13.11–13.24 UTC | `5f25053`, Cloud SQL `db-g1-small` | dihentikan di fase *normal*: 4,1 % 503 (Cloud SQL) | [`load-stress-test-111.md`](load-stress-test-111.md) |
-| **2** | **2 Desember 2026, 03.30–04.07 UTC** | **`3bfc438` (PR #135), Cloud SQL `db-custom-1-3840`** | ***normal* lulus; sistem menjawab paling banyak ±7,5–8,5 req/s** | dokumen ini |
+| 1 | 1 Desember 2026, 13.11–13.24 UTC | `e30fc65`, Cloud SQL `db-g1-small` | dihentikan di fase *normal*: 4,1 % 503 (Cloud SQL) | [`load-stress-test-111.md`](load-stress-test-111.md) |
+| **2** | **2 Desember 2026, 03.30–04.07 UTC** | **`1e4fbe2` (PR #135), Cloud SQL `db-custom-1-3840`** | ***normal* lulus; sistem menjawab paling banyak ±7,5–8,5 req/s** | dokumen ini |
 
 Laporan versi 1 tidak diubah. Versi ini mengulang uji yang sama dengan profil yang diperbarui (bagian 2) setelah
 perbaikan dari versi 1 di-deploy. Alat uji: [`tests/load/`](../../tests/load/README.md). Hasil mentah:
@@ -55,7 +55,7 @@ tabel memuat hasil ulangannya (bagian 5.1).
 ## 1. Skenario, konfigurasi, dan environment
 
 **Yang berubah sejak versi 1:**
-- **Kode.** Gateway, frontend, dan `cache-api` menjalankan `3bfc438`, merge PR #135 (graf dan bobot rute dibaca
+- **Kode.** Gateway, frontend, dan `cache-api` menjalankan `1e4fbe2`, merge PR #135 (graf dan bobot rute dibaca
   dari memori `cache-api`, plus pembatas jalur cadangan basis data). Deploy selesai 03.15 UTC; image ketiganya
   bertag `3bfc43831c2045dc4aea6473aa0104df9884000f`.
 - **Basis data.** Cloud SQL dinaikkan dari `db-g1-small` ke `db-custom-1-3840` langsung di GCP pada 2 Desember
@@ -89,7 +89,7 @@ Karena kode dan basis data berubah bersamaan, perbaikan dari versi 1 tidak bisa 
 
 | Cek | Hasil |
 |---|---|
-| CI dan deploy `3bfc438` | sukses, job `deploy / gcp / deploy / cloud run` selesai 03.15.10 UTC |
+| CI dan deploy `1e4fbe2` | sukses, job `deploy / gcp / deploy / cloud run` selesai 03.15.10 UTC |
 | 15 POST serentak tanpa header khusus | 6× 200, 9× 429 |
 | 15 POST serentak dengan `X-Real-IP` palsu yang berbeda | 6× 200, 9× 429 (tetap dibatasi) |
 | `run_load.py smoke` | 3× 200, p95 0,17 s, solver `weighted` |
@@ -377,14 +377,14 @@ dan `server_evidence.py` berhenti dengan pesan galat.
 
 **Alat uji sudah berubah setelah uji ini** (revisi review PR #134): urutan pasangan diacak, alpha digeser setiap
 putaran, semua VU dimulai sebelum tahap, dan uji berhenti setelah *normal* yang gagal. Untuk mengulang uji ini persis,
-pakai `route_load.js` dan `run_load.py` dari commit `b74debd`.
+pakai `route_load.js` dan `run_load.py` dari commit `9de28de`.
 
 ## Riwayat revisi
 
 | Tanggal | Perubahan |
 |---|---|
-| 2 Desember 2026 | Versi awal (commit `b74debd`). |
-| 2 Desember 2026 | Revisi 1 setelah review PR #134 (commit `edf23b3`). Data uji dan hasil mentah tidak berubah. |
+| 2 Desember 2026 | Versi awal (commit `9de28de`). |
+| 2 Desember 2026 | Revisi 1 setelah review PR #134 (commit `4fd1066`). Data uji dan hasil mentah tidak berubah. |
 | 2 Desember 2026 | Revisi 2 setelah review kedua PR #134. Data uji dan hasil mentah tidak berubah. |
 
 **Isi revisi 1:**

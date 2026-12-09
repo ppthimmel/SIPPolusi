@@ -105,7 +105,7 @@ not support this protocol (it needs held-out stations).
 ## Production NO₂ model
 
 XGBoost + IDW corr, the model selected above, is the NO₂ serving model (`python -m spatial_model.training train no2
---family xgboost --snapshot <ds-v0.4.0>`, commit `c8590c7`). It is trained like the LightGBM serving fit: all 111 NO₂ stations as sensors,
+--family xgboost --snapshot <ds-v0.4.0>`, commit `cf7e8ed`). It is trained like the LightGBM serving fit: all 111 NO₂ stations as sensors,
 labels of the training block only (13,232 station-hours), notebook hyperparameters (`configs/xgboost.json`), seed 42,
 CPU `xgboost-cpu` 3.2.0.
 
@@ -118,15 +118,15 @@ CPU `xgboost-cpu` 3.2.0.
 | Files here | [`production_no2/`](production_no2): `bundle.json`, `package.json`, `metadata.json` (the 1 MB `model.json` is only in the bucket), `loso_check.py` / `loso_check.json` |
 
 **Check of the repository code.** The same code run as LOSO on all 15 NO₂ folds (CPU,
-[`production_no2/loso_check.py`](production_no2/loso_check.py), commit `bb67a97`, whose training and prediction code
-equals `c8590c7`) scores the same station-hours as the notebook (val n = 2,005, test n = 2,354; fold 12, group
+[`production_no2/loso_check.py`](production_no2/loso_check.py), commit `8255c6e`, whose training and prediction code
+equals `cf7e8ed`) scores the same station-hours as the notebook (val n = 2,005, test n = 2,354; fold 12, group
 `G_LCS-21`, has no val or test labels, so 14 folds contribute rows). That one run (seed 42) gave val RMSE 33.99 /
 test 35.23 against the notebook's 35.95 / 37.65 ([`production_no2/loso_check.json`](production_no2/loso_check.json),
 with per-fold counts). Both are single draws; the next section explains the gap and compares the models over 25 seeds.
 
 ### Notebook vs repository and seed spread (NO₂ LOSO)
 
-Scripts and result files: [`no2_loso_investigation/`](no2_loso_investigation) (repository code at `d79c16e`; CPU runs
+Scripts and result files: [`no2_loso_investigation/`](no2_loso_investigation) (repository code at `842836b`; CPU runs
 with `xgboost-cpu` 3.2.0 and LightGBM 4.6.0, 8 threads; GPU runs with the full `xgboost` 3.2.0 wheel on an RTX 3050).
 The Colab run is the notebook's `runs/` folder (`xgboost_idwcorr/no2/loso/`, `lightgbm/no2/loso/`): per-fold
 predictions and models, XGBoost 3.4.1 with `device="cuda"`.
@@ -169,7 +169,7 @@ The tables above can be checked from this folder:
 |---|---|
 | [`results/results.csv`](results/results.csv) | Every metric (n, MAE, RMSE, R², bias) per target, protocol, model and split, written by the notebook run |
 | [`results/summary.csv`](results/summary.csv), [`results/report.csv`](results/report.csv) | Derived from `results.csv` with the notebook's summary cell (section 7) at this commit |
-| [`snapshot/manifest.json`](snapshot/manifest.json) | Snapshot manifest: input and output hashes, counts, code commit `caaa113` |
+| [`snapshot/manifest.json`](snapshot/manifest.json) | Snapshot manifest: input and output hashes, counts, code commit `c862c25` |
 | [`snapshot/CHECKSUMS.sha256`](snapshot/CHECKSUMS.sha256) | SHA-256 of every snapshot file (the notebook checks these before training) |
 | [`snapshot/config.toml`](snapshot/config.toml), [`snapshot/split_spec.json`](snapshot/split_spec.json), [`snapshot/split_stats.md`](snapshot/split_stats.md), [`snapshot/exclusion_rules.md`](snapshot/exclusion_rules.md) | Blocks, groups, station split, label rules and exclusion counts |
 | [`snapshot/leakage_report.json`](snapshot/leakage_report.json), [`.md`](snapshot/leakage_report.md) | The 8 leakage checks, all passed |
@@ -184,8 +184,8 @@ against `snapshot/CHECKSUMS.sha256`.
 **Backfill provenance.** The GEOS-CF, Open-Meteo, Sentinel-5P and Landsat backfill ran as a Cloud Run Job from a code
 copy in `gs://sippolusi-seed-87531247158/backfill/code/`, not from the container image. That copy was compared file by
 file (MD5) with git: `connectors/`, `feature_matrix/`, `feature_store/`, `scripts/` and `spatial_model/` are identical
-to commit `9c8f507` (96 files plus two empty `__init__.py`), and `backfill_features.py` is identical to
-`src/data_worker/scripts/dataset_extension/backfill_features.py` as committed in `caaa113`.
+to commit `f96b470` (96 files plus two empty `__init__.py`), and `backfill_features.py` is identical to
+`src/data_worker/scripts/dataset_extension/backfill_features.py` as committed in `c862c25`.
 
 ## Notes
 

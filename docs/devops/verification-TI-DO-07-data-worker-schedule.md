@@ -1,7 +1,7 @@
 # Bukti verifikasi TI-DO-07
 
 Panduan yang diverifikasi: [`data-worker-schedule.md`](data-worker-schedule.md).
-Basis: cabang `TI-DO-07` dari `dev` @ `4a7140f`, 26 Oktober 2026.
+Basis: cabang `TI-DO-07` dari `dev` @ `717c387`, 26 Oktober 2026.
 
 **Lingkungan lokal:**
 - macOS (Apple Silicon), Python 3.12;

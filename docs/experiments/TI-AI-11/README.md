@@ -35,7 +35,7 @@ uploaded (fixed-split checkpoint, not an all-station refit; see the Railway note
 [`spatial_no2_package.json`](spatial_no2_package.json).
 
 These three examples were built under data contract `1.0.0`. The runtime has provided `1.1.0` since commit
-`e088276` (4 November 2026), so by the [compatibility matrix](#compatibility-matrix) they are **flagged**, not
+`ad41382` (4 November 2026), so by the [compatibility matrix](#compatibility-matrix) they are **flagged**, not
 rejected: they still load, and the status is recorded (the Cache API's `morl` solver provider logs
 `route_model_contract status=flagged`; the Data Worker adds `compatibility` to `model_metadata`). A package
 built now carries `1.1.0`; the NO2 version registered on 4 November 2026 (`package_sha256` `99ab5fce…`) was

@@ -1,6 +1,6 @@
 # Bukti verifikasi TI-DO-10 — pembekuan konfigurasi dan pemulihan
 
-Issue #33. Basis: cabang `TI-DO-10` dari `dev` @ `349f163`, 1 Desember 2026. Proyek GCP `sippolusi`. Semua
+Issue #33. Basis: cabang `TI-DO-10` dari `dev` @ `266e93d`, 1 Desember 2026. Proyek GCP `sippolusi`. Semua
 pembacaan GCP memakai perintah `gcloud describe`/`list` (hanya baca); tidak ada nilai secret yang dibaca.
 
 ## Kriteria penerimaan
@@ -16,7 +16,7 @@ pembacaan GCP memakai perintah `gcloud describe`/`list` (hanya baca); tidak ada 
 
 **Image.** Setiap layanan dan job Cloud Run membawa tag commit, dan digest tujuannya dibaca dari Artifact Registry
 (`gcloud artifacts docker images describe`). Hasilnya:
-- **Aplikasi:** `61d63e97c471…` (merge #128). `git diff --stat 61d63e9 349f163 -- . ':!docs' ':!scripts/gcp' ':!*.md'`
+- **Aplikasi:** `61d63e97c471…` (merge #128). `git diff --stat f652812 266e93d -- . ':!docs' ':!scripts/gcp' ':!*.md'`
   kosong, jadi kode aplikasinya sama dengan kepala `dev`.
 - **Observability:** `45e7592bf2ed` (`git cat-file -t` → `commit`, 26 November).
 
@@ -82,7 +82,7 @@ Pemeriksaan isi berkas (23.327 bita):
   - perubahan non-konfigurasi lolos.
 - Repositori git sementara: `scripts/gcp/deploy.sh` dipindahkan ke `deploy.sh` dan diubah. Pemeriksa menolak
   `scripts/gcp/deploy.sh` (`--no-renames`), kode keluar 1.
-- Dijalankan pada rentang PR #129 (`61d63e9...349f163`, sebelum ada changelog): menolak `scripts/gcp/deploy.sh` dan
+- Dijalankan pada rentang PR #129 (`f652812...266e93d`, sebelum ada changelog): menolak `scripts/gcp/deploy.sh` dan
   `scripts/gcp/observability-vm/startup.sh`, kode keluar 1.
 - PR ini mengubah `scripts/gcp/` bersama `CHANGELOG.md`, jadi lolos.
 
@@ -92,7 +92,7 @@ Pemeriksaan isi berkas (23.327 bita):
 - `npm ci` atas `package.json` dan `package-lock.json` di folder terpisah: 84 paket terpasang, jadi *lockfile* sesuai
   dengan `package.json`;
 - `docker build src/frontend` (tahap `build` dan image akhir) berhasil; di dalam image `rollup` 4.64.0 (versi yang
-  dikunci, bukan 4.69.2 yang membuat *deploy* `349f163` gagal), dan `dist/` terbentuk.
+  dikunci, bukan 4.69.2 yang membuat *deploy* `266e93d` gagal), dan `dist/` terbentuk.
 - Dengan versi `package-lock.json` (`rollup` 4.64.0, `postcss` 8.5.29, `@mapbox/tiny-sdf` 2.2.0), di salinan bersih
   `src/frontend`: `vitest` 19 berkas, 212 uji lulus; `tsc --noEmit` bersih; `npm run build` berhasil.
 - `pnpm-lock.yaml` yang dihapus berbeda pada 30 dari 130 paket (versi sedikit lebih baru), jadi versi yang dikirim

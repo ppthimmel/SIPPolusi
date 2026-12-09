@@ -7,15 +7,15 @@ bisa mengganti hal di putaran sebelumnya, dan itu ditandai *diganti, lihat …* 
 
 | Bagian | Isi | Commit |
 |---|---|---|
-| 1–9 | Putaran pertama: dua bahasa, tampilan, isian, status, galat, hasil, rincian, legenda, mobile | `647338e` |
-| 10 | Putaran kedua: pola Google Maps, peta vektor, landmark, navigasi, popup "Tentang indeks" | `31decc3` … `c98203d` |
-| 11 | Putaran ketiga: kotak selisih, keyakinan, skeleton heatmap, kunci navigasi, saran di luar Jakarta | `ada3295` |
-| 12 | Logo, layar pembuka, animasi, keluar rute, penanda posisi sesuai moda | `7ce5370` dan sesudahnya |
-| 13 | Perubahan dari tinjauan tim: batas Jakarta sungguhan, peringatan GPS, dan lainnya | `c0583bb` |
-| 14 | Tanggapan atas review PR #119 | `32ab844` |
-| 15 | Satuan di legenda, penjelasan angka paparan (ⓘ), keyakinan di baris sendiri, lapisan pemuatan heatmap | `51ca9f7` |
-| 16 | Tanggapan atas review kedua PR #119; lokasi saya di atas lembar bawah | `0c6ef24`, `fefd8b2` |
-| 17 | Tanggapan atas review ketiga PR #119: pop-up persetujuan privasi, disclaimer ⓘ di hasil rute, gelembung ⓘ tertutup | `0b55257` dan sesudahnya |
+| 1–9 | Putaran pertama: dua bahasa, tampilan, isian, status, galat, hasil, rincian, legenda, mobile | `f252983` |
+| 10 | Putaran kedua: pola Google Maps, peta vektor, landmark, navigasi, popup "Tentang indeks" | `eba2419` … `db35c61` |
+| 11 | Putaran ketiga: kotak selisih, keyakinan, skeleton heatmap, kunci navigasi, saran di luar Jakarta | `a433213` |
+| 12 | Logo, layar pembuka, animasi, keluar rute, penanda posisi sesuai moda | `e3074a2` dan sesudahnya |
+| 13 | Perubahan dari tinjauan tim: batas Jakarta sungguhan, peringatan GPS, dan lainnya | `9ea9054` |
+| 14 | Tanggapan atas review PR #119 | `c41e5ab` |
+| 15 | Satuan di legenda, penjelasan angka paparan (ⓘ), keyakinan di baris sendiri, lapisan pemuatan heatmap | `79aae77` |
+| 16 | Tanggapan atas review kedua PR #119; lokasi saya di atas lembar bawah | `a66e77b`, `131c70e` |
+| 17 | Tanggapan atas review ketiga PR #119: pop-up persetujuan privasi, disclaimer ⓘ di hasil rute, gelembung ⓘ tertutup | `96f45d1` dan sesudahnya |
 | 18 | Putaran keempat (branch `frontend-enhancement-2`): tiga pilihan rute menggantikan slider prioritas, weighted A* sebagai model rute bawaan, mask mengikuti batas Jakarta | commit ini |
 | — | Yang dihapus dan menyentuh kebutuhan desain; alat bantu pengembangan; cara menjalankan; verifikasi | |
 
@@ -170,7 +170,7 @@ tidak linear membuat warna di legenda dan di peta berarti nilai yang berbeda.
 
 ## 10. Putaran kedua
 
-Perubahan sesudah commit `647338e`, berdasarkan tinjauan langsung pada aplikasi. Pola acuannya Google Maps.
+Perubahan sesudah commit `f252983`, berdasarkan tinjauan langsung pada aplikasi. Pola acuannya Google Maps.
 
 ### 10.1 Panel dan pencarian
 
@@ -294,7 +294,7 @@ Semua animasi berhenti bagi pengguna yang memilih "kurangi gerakan".
 [`main.ts`](../../src/frontend/src/main.ts), [`style.css`](../../src/frontend/src/style.css).
 Tes baru: [`position-sim.test.ts`](../../src/frontend/src/position-sim.test.ts).
 
-## 13. Perubahan dari tinjauan tim (commit `c0583bb`)
+## 13. Perubahan dari tinjauan tim (commit `9ea9054`)
 
 Ditambahkan oleh peninjau sesudah putaran ketiga; dicatat di sini agar dokumen sesuai dengan kode.
 
@@ -354,7 +354,7 @@ ditekan dan hilang saat data tiba (~370 ms), tidak tampil saat peta digeser, hil
 ## 16. Tanggapan atas review kedua PR #119
 
 Review kedua [PR #119](https://github.com/ppthimmel/SIPPolusi/pull/119#pullrequestreview-6096810762) (RunningPie,
-*changes requested*, pada `0c6ef24`).
+*changes requested*, pada `a66e77b`).
 
 | Temuan | Perbaikan |
 |---|---|
@@ -372,7 +372,7 @@ Review kedua [PR #119](https://github.com/ppthimmel/SIPPolusi/pull/119#pullreque
 Di luar review: di ponsel, tombol lokasi saya dan "Gunakan lokasi saya sebagai asal" memusatkan titik pada
 seluruh peta, sehingga tertutup lembar bawah yang terbuka. `MapView.flyTo` kini menerima tinggi yang ditutup
 lembar bawah (`panelInset()`) dan menggeser titik ke tengah bagian peta yang terlihat, memakai `offset` (bukan
-padding kamera) agar tidak ada sisa pada kamera (`0c6ef24`).
+padding kamera) agar tidak ada sisa pada kamera (`a66e77b`).
 
 **Berkas.** [`main.ts`](../../src/frontend/src/main.ts) (`onTyped`, tombol tukar),
 [`map-view.ts`](../../src/frontend/src/map-view.ts) (`addOutsideMask`, `flyTo`),
@@ -384,7 +384,7 @@ padding kamera) agar tidak ada sisa pada kamera (`0c6ef24`).
 ## 17. Tanggapan atas review ketiga PR #119
 
 Review [izin lokasi](https://github.com/ppthimmel/SIPPolusi/pull/119#pullrequestreview-6097139214) dan
-[letak catatan](https://github.com/ppthimmel/SIPPolusi/pull/119#pullrequestreview-6097141905) (RunningPie, pada `fefd8b2`).
+[letak catatan](https://github.com/ppthimmel/SIPPolusi/pull/119#pullrequestreview-6097141905) (RunningPie, pada `131c70e`).
 Catatan dari bagian 16 diganti dengan rancangan di bawah, atas keputusan pemilik produk.
 
 | Temuan | Perbaikan |
@@ -405,7 +405,7 @@ memakai komponen yang sama (`toggletip` di `results-view.ts`).
 **Diperiksa.** `tsc --noEmit` bersih, `npm test` (209 tes, 5 baru di `consent.test.ts`) dan `npm run build` lulus.
 Belum diperiksa di peramban.
 
-**Review berikutnya** ([6097216741](https://github.com/ppthimmel/SIPPolusi/pull/119#pullrequestreview-6097216741), pada `0b55257`):
+**Review berikutnya** ([6097216741](https://github.com/ppthimmel/SIPPolusi/pull/119#pullrequestreview-6097216741), pada `96f45d1`):
 letak disclaimer dinyatakan sudah dapat diterima. Satu temuan diperbaiki:
 
 | Temuan | Perbaikan |
