@@ -8,6 +8,7 @@
 \usepackage{xcolor}
 \usepackage{booktabs}
 \usepackage{multirow}
+\usepackage{array}
 \usepackage{url}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
@@ -66,7 +67,7 @@ Bandung, Indonesia}
 \maketitle
 
 \begin{abstract}
-Pedestrians and cyclists need route guidance that accounts for air pollution, but public monitoring stations are far apart. SIPPolusi is a system for Jakarta, Indonesia. Every hour it turns open sensor, satellite, weather, and road data into street-level exposure estimates and uses them to suggest routes. At stations hidden from training, a gradient-boosted tree model for nitrogen dioxide cut the root mean square error by 20 percent against the best interpolation method and explained 43 percent of the variance. For fine particles, no trained model beat interpolation, so interpolation is used. Two reinforcement learning route policies were compared with exact search. On 200 test trips, a policy that takes the user's preference as an input followed it on 88.5 percent of trips, against 54.5 percent for a set of fixed policies. Yet the median exposure saving over the fastest route was zero for every method, including exact search. Exact Dijkstra search was about 15 times faster than the policy at the median. The system now uses exact A* search on the same weighted cost and offers cleanest, balanced, and fastest routes. All four pedestrians in a study finished the main task without help, with a mean System Usability Scale score of 90. In a load test, the system met its targets at one request per second and answered at most about eight requests per second. The results suggest that the limit on cleaner routes is the lack of street-level differences in the pollution estimates, not the routing method.
+Pedestrians and cyclists need route guidance that accounts for air pollution, but public monitoring stations are far apart. Existing pollution-aware routing relies on sparse sensors, costly atmospheric models, or paid maps, and is rarely tested with users. SIPPolusi is an open system for Jakarta, Indonesia, built to answer three research questions: whether open data can estimate pollution at unmonitored sites better than interpolation, whether routes on these estimates reduce exposure at a small time cost, and whether commuters can use such a system. Every hour it turns open sensor, satellite, weather, and road data into street-level exposure estimates and uses them to suggest routes. At stations hidden from training, a gradient-boosted tree model for nitrogen dioxide cut the root mean square error by 20 percent against the best interpolation method and explained 43 percent of the variance. For fine particles, no trained model beat interpolation. Two reinforcement learning route policies were compared with exact search on 200 test trips. A policy that takes the user's preference as an input followed it on 88.5 percent of trips, but the median exposure saving over the fastest route was zero for every method, including exact search, which was also about 15 times faster than the policy. The system therefore uses exact A* search and offers cleanest, balanced, and fastest routes. All four pedestrians in a study finished the main task without help, with a mean System Usability Scale score of 90, and the system met its latency and error targets at one request per second. The results suggest that the limit on cleaner routes is the lack of street-level differences in the pollution estimates, not the routing method.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -77,14 +78,27 @@ air pollution exposure, active mobility, spatial downscaling, multi-objective re
 
 Air pollution imposes a substantial health and economic burden on Jakarta \cite{syuhada2023}. Pedestrians and cyclists are particularly affected because they travel slowly, breathe more deeply during physical activity, and have no cabin filtration \cite{mainka2025}. Their exposure is not fixed: field studies have shown that route type and route choice change the pollutant concentrations that commuters experience \cite{good2015,hertel2008,jarjour2013}. Acting on this finding requires pollution estimates for each street segment before a trip begins, together with a routing method that respects how much extra travel time a person is willing to accept.
 
-Neither requirement is met by existing public services. Mainstream navigation applications optimize travel time, whereas air quality portals publish values at stations that are kilometers apart. High-resolution atmospheric modeling and commercial pollution maps can fill the gap, but they are costly or unavailable operationally in many cities. An open, reproducible pipeline from public data to route recommendations is therefore of practical interest, as is an honest measurement of what such a pipeline can deliver.
-
-This paper describes SIPPolusi, a working system for Jakarta, and evaluates each of its learned components against simple baselines. The main contributions are as follows:
+Neither requirement is met by existing public services. Mainstream navigation applications optimize travel time, whereas air quality portals publish values at stations that are kilometers apart. Research systems close part of this distance, but Section~\ref{sec:gap} shows that three gaps remain:
 \begin{itemize}
-\item An end-to-end system, deployed on Google Cloud, that produces hourly exposure weights for 372,069 road segments from open data. Each pollutant has its own fallback, each estimate has a confidence score based on measured error, and each segment value can be traced back to its model version and inputs.
-\item A comparison of spatial models for \pmtf{} and \notwo{} on two dataset versions, using grouped leave-one-station-out (LOSO) validation and checks against data leakage.
-\item A comparison of two multi-objective reinforcement learning (MORL) route policies with an untrained rule and with the exact best route, on the same test trips.
-\item Evidence that smooth pollution estimates leave almost no trade-off between time and exposure, together with a small usability study and a load test of the deployed system.
+\item \textit{G1, resolution and cost:} street-level estimates rely on sparse sensors, costly atmospheric models, or paid maps; no open downscaling model has been verified for a sparsely monitored city such as Jakarta.
+\item \textit{G2, route objective:} such estimates have not been joined to a search that weighs travel time against cumulative exposure, and the value of learned route policies over exact search is unknown.
+\item \textit{G3, evidence of use:} evaluations stop at computational results; whether active commuters use such routes is untested.
+\end{itemize}
+
+We address these gaps with three research questions, one for each gap:
+\begin{itemize}
+\item \textit{RQ1:} Can a spatial downscaling model built on open satellite, ground sensor, meteorological, and land-use data estimate \pmtf{} and \notwo{} at unmonitored sites more accurately than interpolation of station readings?
+\item \textit{RQ2:} Using these estimates, how much can a route search that balances travel time and cumulative exposure reduce exposure against the fastest route at an acceptable time cost, and do learned multi-objective reinforcement learning (MORL) policies improve on exact search?
+\item \textit{RQ3:} Can active commuters in Jakarta use the resulting system to find low-exposure routes, and does the deployed system meet its service targets?
+\end{itemize}
+
+The study follows design science research \cite{hevner2004,peffers2007}: an artifact is built to solve a real problem and then evaluated rigorously. We built SIPPolusi, a working system for Jakarta, and evaluated each learned component against a simple baseline with success criteria that were fixed in the design phase (Section~\ref{sec:protocol}). The contributions, mapped to the gaps and questions, are as follows:
+\begin{itemize}
+\item \textit{An open end-to-end system (G1--G3):} deployed on Google Cloud, it produces hourly exposure weights for 372,069 road segments from open data. Each pollutant has its own fallback, each estimate has a confidence score based on measured error, and each segment value can be traced back to its model version and inputs.
+\item \textit{A downscaling comparison (G1, RQ1):} spatial models for \pmtf{} and \notwo{} on two dataset versions under grouped leave-one-station-out (LOSO) validation with leakage checks, and a variance analysis of why \pmtf{} resists learning.
+\item \textit{A route policy comparison (G2, RQ2):} two MORL policies against an untrained rule and the exact best route on the same test trips.
+\item \textit{A user and service evaluation (G3, RQ3):} a moderated usability study and a load test of the deployed system.
+\item \textit{A finding on the limit of cleaner routes (RQ2):} smooth pollution estimates leave almost no trade-off between time and exposure, so the pollution map, not the routing method, limits the benefit.
 \end{itemize}
 
 \section{Related Work}
@@ -100,6 +114,32 @@ Land-use regression relates monitored concentrations to geographic predictors \c
 \subsection{Multi-Objective Reinforcement Learning}
 
 MORL learns behavior for vector-valued rewards \cite{roijers2013,hayes2022}. Preference-conditioned networks generalize across objective weights without retraining \cite{abels2019,yang2019}, whereas a fixed-preference set trains one policy per weight. When the objectives combine linearly and costs are additive, however, the problem reduces to a shortest-path search that Dijkstra's algorithm or A* with an admissible heuristic solves exactly \cite{dijkstra1959,hart1968}. This exact solution is therefore the correct upper bound for any learned route policy under such an objective.
+
+\subsection{Research Gap}
+\label{sec:gap}
+
+Table~\ref{tab:gap} compares the closest studies. Their street-level values come from interpolated sensors, station values on graph nodes, costly atmospheric models, or paid maps, and learned downscaling has been shown only at 1~km for historical analysis \cite{gouldsbrough2024} (G1). Some routers ignore travel time, and none compares a learned route policy with the exact optimum of the same objective (G2). The two most recent studies leave user testing to future work \cite{salanova2026,donaldson2026}, so it is unknown whether commuters accept the longer routes (G3).
+
+\begin{table}[!t]
+\caption{Closest Studies and Their Main Limitations}
+\label{tab:gap}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.22\columnwidth}>{\raggedright\arraybackslash}p{0.35\columnwidth}>{\raggedright\arraybackslash}p{0.37\columnwidth}@{}}
+\toprule
+\textbf{Study} & \textbf{Data and method} & \textbf{Main limitation} \\
+\midrule
+CAR \cite{mahajan2019} & Ground sensors, A* on distance and \pmtf{} & Blind spots filled by simple interpolation; \pmtf{} only (G1) \\
+Manja \textit{et al.} \cite{manja2024} & Station AQI and congestion on OSM, user-weighted A* & Station values mapped to nodes; no user evaluation (G1, G3) \\
+Salanova Grau \textit{et al.} \cite{salanova2026} & WRF-NEMO-CAMx with LSTM-CNN bias correction, pedestrian router & Costly atmospheric model; acceptance of longer routes untested (G1, G3) \\
+Donaldson \textit{et al.} \cite{donaldson2026} & Commercial 10~m maps, Dijkstra & Paid data; exposure only, without travel time; user testing left to future work (G1--G3) \\
+Gouldsbrough \textit{et al.} \cite{gouldsbrough2024} & XGBoost downscaling from 5 to 1~km & Historical ozone analysis; not linked to routing (G1, G2) \\
+\midrule
+This work & Open data, learned downscaling of \pmtf{} and \notwo{}, time and exposure objective & Evaluated against interpolation, exact search, and users (RQ1--RQ3) \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \section{System Design}
 
@@ -266,12 +306,15 @@ Three candidates were compared:
 Training used imitation of exact best routes for 400 episodes, followed by proximal policy optimization (PPO) \cite{schulman2017}. It drew from 2,000 training origin--destination (OD) pairs of 0.5--3~km and 17 training time windows of ds-v0.3.0, and 75\% of episodes used synthetically perturbed exposure fields. Checkpoints were selected on validation data. For the preference-conditioned policy, PPO did not improve validation return, so the selected checkpoint is the imitation warm start. Policies were trained for cycling only.
 
 \subsection{Evaluation Protocol}
+\label{sec:protocol}
 
-\textit{Spatial models:} The primary protocol is grouped LOSO over all station groups. Each held-out group is excluded from training, normalization, and all sensor-derived features, and is scored on the validation and test blocks. The model with the lowest validation RMSE is selected, and its test RMSE is reported. The design targets are \rsq{}~$\geq0.60$ with RMSE at least 10\% below baseline on held-out test data, and \rsq{}~$\geq0.50$ at unseen locations. On ds-v0.3.0, uncertainty was reported with a 95\% station-cluster bootstrap \cite{cameron2008} of the RMSE difference from baseline, using 4,000 resamples. On ds-v0.4.0, the sensitivity of the \notwo{} selection to the random seed was measured instead, with 25 seeds per model.
+Each research question has quantitative success criteria. They were set in the design document before the experiments, and Table~\ref{tab:rq} compares them with the results.
 
-\textit{Route models:} The primary test set has 200 OD pairs of 0.5--3~km whose endpoints lie in spatial blocks unused in training, seven test time windows, and 11 values of $\alpha$, giving 2,200 scenarios. Exposure comes from hourly IDW fields. The research targets are a median exposure reduction of at least 4\% at $\alpha=0.5$ with at most 20\% added time, and preference fulfillment on at least 80\% of OD pairs. A pair is fulfilled when moving from $\alpha=1$ to $\alpha=0$ neither raises exposure nor lowers travel time. Identical routes satisfy this definition, so the share of pairs that actually shift route is reported beside it. The evaluation protocol was committed before the test split was first read for the fixed-preference set; the paired comparison reused those scenarios and is therefore exploratory. A second evaluation, with its protocol and inputs fixed in advance, compared the preference-conditioned policy with Dijkstra search on the same weighted cost. It used 50 OD pairs, three preferences ($\alpha\in\{0,0.5,1\}$), and one hourly field from the spatial models registered at that time (ST-GNN for \pmtf{} and LightGBM for \notwo{}). Both searches were timed on one thread, without model loading or network time.
+\textit{Spatial models (RQ1):} The primary protocol is grouped LOSO over all station groups. Each held-out group is excluded from training, normalization, and all sensor-derived features, and is scored on the validation and test blocks. The model with the lowest validation RMSE is selected, and its test RMSE is reported. The design targets are \rsq{}~$\geq0.60$ with RMSE at least 10\% below baseline on held-out test data, and \rsq{}~$\geq0.50$ at unseen locations. On ds-v0.3.0, uncertainty was reported with a 95\% station-cluster bootstrap \cite{cameron2008} of the RMSE difference from baseline, using 4,000 resamples. On ds-v0.4.0, the sensitivity of the \notwo{} selection to the random seed was measured instead, with 25 seeds per model.
 
-\textit{Users and load:} Usability was tested with six moderated tasks. Three participants used the desktop layout and one the phone layout. The targets were that at least 80\% of participants finish the main task without help and that the mean System Usability Scale (SUS) score \cite{brooke1996} is at least 68. For the load test, cycling requests were sent to the production gateway at fixed rates, using 250 OD pairs and five values of $\alpha$. The targets were a 95th-percentile (p95) latency below 60~s and an error rate below 1\%, where errors are server errors and timeouts.
+\textit{Route models (RQ2):} The primary test set has 200 OD pairs of 0.5--3~km whose endpoints lie in spatial blocks unused in training, seven test time windows, and 11 values of $\alpha$, giving 2,200 scenarios. Exposure comes from hourly IDW fields. The research targets are a median exposure reduction of at least 4\% at $\alpha=0.5$ with at most 20\% added time, and preference fulfillment on at least 80\% of OD pairs. A pair is fulfilled when moving from $\alpha=1$ to $\alpha=0$ neither raises exposure nor lowers travel time. Identical routes satisfy this definition, so the share of pairs that actually shift route is reported beside it. The evaluation protocol was committed before the test split was first read for the fixed-preference set; the paired comparison reused those scenarios and is therefore exploratory. A second evaluation, with its protocol and inputs fixed in advance, compared the preference-conditioned policy with Dijkstra search on the same weighted cost. It used 50 OD pairs, three preferences ($\alpha\in\{0,0.5,1\}$), and one hourly field from the spatial models registered at that time (ST-GNN for \pmtf{} and LightGBM for \notwo{}). Both searches were timed on one thread, without model loading or network time.
+
+\textit{Users and load (RQ3):} Usability was tested with six moderated tasks. Three participants used the desktop layout and one the phone layout. The targets were that at least 80\% of participants finish the main task without help and that the mean System Usability Scale (SUS) score \cite{brooke1996} is at least 68. For the load test, cycling requests were sent to the production gateway at fixed rates, using 250 OD pairs and five values of $\alpha$. The targets were a 95th-percentile (p95) latency below 60~s and an error rate below 1\%, where errors are server errors and timeouts.
 
 \section{Results}
 
@@ -425,6 +468,35 @@ Table~\ref{tab:load} shows the second run. At one request per second, the system
 
 \section{Discussion}
 
+\textit{Answers to the research questions.} Table~\ref{tab:rq} compares the results with the criteria set in advance. RQ1 is answered in part: open data beat interpolation for \notwo{}, which narrows G1, but not for \pmtf{}, and neither reached the \rsq{} target. RQ2 is answered negatively: routes followed preferences, but the median exposure saving was zero even for exact search, and learned policies did not improve on it. RQ3 is answered positively within the limits of a small study, which gives first evidence for G3.
+
+\begin{table}[!t]
+\caption{Research Questions Against Their Success Criteria}
+\label{tab:rq}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.40\columnwidth}>{\raggedright\arraybackslash}p{0.36\columnwidth}>{\raggedright\arraybackslash}p{0.18\columnwidth}@{}}
+\toprule
+\textbf{Criterion} & \textbf{Result} & \textbf{Status} \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{RQ1: estimates at unmonitored sites (partly)}} \\
+Test RMSE $\geq10\%$ below interpolation & \notwo{} $-20.4\%$; \pmtf{} no model better & \notwo{} met; \pmtf{} not \\
+\rsq{} $\geq0.60$; $\geq0.50$ at unseen sites & 0.43 (\notwo{}), 0.24 (\pmtf{}) & Not met \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{RQ2: cleaner routes at small time cost (no)}} \\
+Returned routes valid & 100\% for all methods & Met \\
+Preference fulfilled $\geq80\%$ & 88.5\% (conditioned), 54.5\% (fixed) & Met (cond.) \\
+Median exposure cut $\geq4\%$ at $\alpha=0.5$, added time $\leq20\%$ & 0.00\% for every method, exact search included & Not met \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{RQ3: use by commuters and service quality (yes)}} \\
+Main task unaided $\geq80\%$ & 4 of 4 participants & Met \\
+Mean SUS $\geq68$ & 90 & Met \\
+p95 $<60$~s, errors $<1\%$ at 1 request/s & 1.44~s, 0\% & Met \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \textit{The pollution estimates limit the routing benefit.} Interpolated values change slowly between stations. In a representative hour, half of the grid cells were more than 1.7~km from their nearest station. Different routes between the same two points therefore pass through almost the same estimated pollution, and no search method can find a saving that the estimates do not contain. The median saving of exact search was zero on both kinds of field, although a few trips gained much more. The field from the methods deployed now was not tested. Its \pmtf{} part uses $p=1$ over all stations, which gives a smoother surface than the default IDW, but its \notwo{} part comes from a model that may vary more between streets. Whether it offers more choice is therefore unknown.
 
 \textit{Exact search is the right default for this objective.} Once the reference values are fixed, \eqref{eq:objective} is a sum over edges. Exact search then returns the best route and cannot get stuck, and a learned policy can at most equal it. MORL may still help with goals that are not simple sums, such as a limit on extra travel time, but this study offers no evidence for that. The change also helps people who walk. No policy was trained for walking, so walking requests used to receive the fastest route. They now receive routes that follow the preference.
@@ -437,7 +509,7 @@ Table~\ref{tab:load} shows the second run. At one request per second, the system
 
 \section{Conclusion}
 
-SIPPolusi turns open data into traceable hourly exposure estimates and route options for Jakarta. The \notwo{} model cut the error at hidden stations by 20\%, but this gain depends on sensor geometry. For \pmtf{}, no trained model beat tuned interpolation. The preference-conditioned policy followed user preferences more often than the fixed-preference set. Still, no method lowered the median exposure, not even exact search, and scalarized A* now serves routes by default. Four pedestrians found the interface easy to use. The system handles one request per second well, but waiting times grow quickly beyond it.
+SIPPolusi turns open data into traceable hourly exposure estimates and route options for Jakarta, and it was built to close three gaps in pollution-aware routing. For RQ1, the \notwo{} model cut the error at hidden stations by 20\%, but this gain depends on sensor geometry, and for \pmtf{} no trained model beat tuned interpolation. For RQ2, the preference-conditioned policy followed user preferences more often than the fixed-preference set, but no method lowered the median exposure, not even exact search, and scalarized A* now serves routes by default. For RQ3, four pedestrians found the interface easy to use, and the system handles one request per second well, although waiting times grow quickly beyond it. The main lesson for this line of research is that, in a city with sparse monitoring, the resolution of the pollution map limits cleaner routes more than the routing algorithm does.
 
 Future work should first look for pollution estimates with real differences between streets, for example by calibrating low-cost sensors and adding traffic data. The trained downscaling models should also be tuned on ds-v0.4.0, since none of them was. Tuning may reduce their error further for \notwo{}. It is less likely to make them beat IDW for \pmtf{}, whose station offsets no input explained. For routing, MORL should be tested where exact search on a fixed sum does not apply, such as exposure that changes during the trip or a hard limit on extra travel time. The route evaluation should then be repeated with the deployed methods and data from more seasons. Route search should be sped up and tested under load for longer. The usability study should be repeated on the current interface with more people, including cyclists. The source code and experiment records are available at \url{https://github.com/ppthimmel/SIPPolusi}.
 
