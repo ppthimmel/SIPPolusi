@@ -1,12 +1,12 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./style.css";
 
+import { compareRoutes } from "./compare";
 import { ApiError, requestExposureSurface, reversePlace, searchPlaces, submitRouteRequest, surfaceZoom } from "./api";
-import { buildRouteRequest, fetchRouteOptions, routeFor } from "./route-options";
-import { inStudyArea } from "./study-area";
 import {
   GEOCODE_DEBOUNCE_MS,
   GEOCODE_MIN_CHARS,
+  STUDY_AREA,
   GPS_SPOOF,
   NAV_TEST_PANEL,
   SURFACE_DEBOUNCE_MS,
@@ -36,8 +36,8 @@ import {
   type PositionSource,
 } from "./position";
 import { SurfaceRefresher } from "./surface-refresher";
-import type { BBox, HeatLayer, Mode, Place, Point, RouteOptionKey, RouteOptions, RouteResult } from "./types";
-import { parseCoordinateText, validatePoint, validateTrip } from "./validation";
+import type { BBox, HeatLayer, Mode, Place, Point, RouteRequest, RouteResponse, RouteResult } from "./types";
+import { buildRouteRequest, parseCoordinateText, preferenceFromSlider, validatePoint, validateTrip } from "./validation";
 
 // Presentation layer (PF-01, PF-02, PF-09 – PF-12, PNF-07, PNF-08): trip form,
 // route comparison, exposure heatmap, confidence, fallback and error states.
@@ -61,6 +61,7 @@ const cancelBtn = $<HTMLButtonElement>("cancel-btn");
 const submitHelp = $("submit-help");
 const formStatus = $("form-status");
 const pickHint = $("pick-hint");
+const slider = $<HTMLInputElement>("priority");
 const heatToggle = $<HTMLButtonElement>("heat-toggle");
 
 const fields: Record<Which, { input: HTMLInputElement; error: HTMLElement; wrap: HTMLElement; pick: HTMLButtonElement; clear: HTMLButtonElement }> = {
@@ -95,15 +96,13 @@ const state = {
   pick: "origin" as Which | null,
   /** The route search on screen, kept so navigation can return to it. */
   result: null as {
-    /** The routes found, one per option (cleanest, balanced, fastest), duplicates removed. */
-    routes: RouteOptions;
-    /** The trip they were found for. */
-    trip: { origin: Point; destination: Point; mode: Mode };
+    response: RouteResponse;
+    request: RouteRequest;
     places: Record<Which, string | null>;
     /** Streets for the routes' "via" lines, filled in as they are found. */
-    names: Partial<Record<RouteOptionKey, string>>;
+    names: Partial<Record<RouteResult["role"], string>>;
     /** The route chosen in the list. */
-    selected: RouteOptionKey;
+    selected: RouteResult["role"];
   } | null,
   /** Why the result panel shows a notice (e.g. navigation could not start); rebuilt on a language switch. */
   resultNotice: null as Notice,
@@ -112,6 +111,7 @@ const state = {
   waitUntil: 0,
   heat: {
     on: false,
+    userTurnedOff: false,
     layer: "combined" as HeatLayer,
   },
 };
@@ -206,6 +206,7 @@ tripForm.addEventListener("change", (e) => {
   // handled where their point changes, setPoint and onTyped.)
   if ((e.target as HTMLInputElement).name === "mode") cancelPendingSearch();
 });
+slider.addEventListener("change", cancelPendingSearch); // a new priority too (on release)
 
 // -------------------------------------------------------------- form helpers
 /** The trip changed while a search was pending (review PR #119): that search is for a trip that
@@ -487,6 +488,39 @@ $("swap-btn").addEventListener("click", () => {
 
 tripForm.addEventListener("change", refreshForm);
 
+function updatePriority(): void {
+  // The slider runs from "Lebih cepat" (left) to "Lebih bersih" (right).
+  const { alpha, beta } = preferenceFromSlider(Number(slider.value));
+  $("priority-text").textContent = tr(
+    `Bobot waktu tempuh ${fmtNumber(alpha, 2)}, bobot paparan ${fmtNumber(beta, 2)}.`,
+    `Travel-time weight ${fmtNumber(alpha, 2)}, exposure weight ${fmtNumber(beta, 2)}.`,
+  );
+  slider.style.setProperty("--fill", `${Number(slider.value) * 100}%`);
+  showPriorityZone();
+}
+
+/** Darkens the label of the zone the handle is in (faster < 1/3 ≤ balanced ≤ 2/3 < cleaner),
+ *  and pops the handle when the zone changes (style.css). */
+let priorityZone = -1;
+function showPriorityZone(): void {
+  const v = Number(slider.value);
+  const zone = v < 1 / 3 ? 0 : v > 2 / 3 ? 2 : 1;
+  document.querySelectorAll(".priority-scale span").forEach((s, i) => s.classList.toggle("is-current", i === zone));
+  if (priorityZone !== -1 && zone !== priorityZone) {
+    slider.classList.remove("zone-pop");
+    void slider.offsetWidth; // restart the animation when zones change quickly
+    slider.classList.add("zone-pop");
+    // A timer, not animationend: the animation runs on the handle (a pseudo-element), whose
+    // end event browsers do not reliably send.
+    window.clearTimeout(zonePopTimer);
+    zonePopTimer = window.setTimeout(() => slider.classList.remove("zone-pop"), 340);
+  }
+  priorityZone = zone;
+}
+let zonePopTimer = 0;
+slider.addEventListener("input", updatePriority);
+updatePriority();
+
 // ---------------------------------------------------------------- map events
 // While navigating the pins cannot be dragged (MapView.setPointsDraggable); the guard covers a drag
 // that started just before navigation did.
@@ -561,14 +595,11 @@ function showResultView(notice: Notice = null): HTMLElement | null {
   navViewEl.hidden = !nav.session;
   resultView.hidden = false;
   return renderResult(resultView, {
-    result: r.routes,
-    mode: r.trip.mode,
-    names: r.names,
-    selected: r.selected,
-    onNavigate: (key) => void startNavigation(key),
-    onSelect: (key) => {
-      r.selected = key;
-      void mapView.selectRoute(key);
+    ...r,
+    onNavigate: (role) => void startNavigation(role),
+    onSelect: (role) => {
+      r.selected = role;
+      void mapView.selectRoute(role);
     },
     notice: notice?.() ?? null,
   });
@@ -577,15 +608,17 @@ function showResultView(notice: Notice = null): HTMLElement | null {
 /** Looks up a street near the middle of each route for its "via" line (one reverse-geocoding
  *  request per route). Failures leave the route's own title in place. */
 function nameRoutes(result: NonNullable<typeof state.result>): void {
-  for (const { key, route } of result.routes.options) {
+  const { response } = result;
+  const routes = compareRoutes(response).kind === "identical" || !response.comparison ? [response.recommended] : [response.recommended, response.comparison];
+  for (const route of routes) {
     const mid = routeMidpoint(route.coordinates);
     if (!mid) continue;
     reversePlace(mid)
       .then((place) => {
         const street = streetFromPlace(place);
         if (!street || state.result !== result) return;
-        result.names[key] = street;
-        if (!resultView.hidden) setRouteVia(resultView, key, street);
+        result.names[route.role] = street;
+        if (!resultView.hidden) setRouteVia(resultView, route.role, street);
       })
       .catch(() => {});
   }
@@ -646,7 +679,7 @@ async function submit(): Promise<void> {
   if (state.busy || errors.origin || errors.destination || !origin || !destination) return;
   if (state.waitUntil > Date.now()) return;
 
-  const trip = { origin, destination, mode: mode() };
+  const request = buildRouteRequest(origin, destination, mode(), Number(slider.value));
   // The place names belong to this request: captured now, not when the response arrives, when
   // the form may already describe another trip.
   const places = { ...state.labels };
@@ -669,25 +702,25 @@ async function submit(): Promise<void> {
   }
 
   try {
-    // Cleanest and balanced at once; the fastest comes with them (route-options.ts).
-    const routes = await fetchRouteOptions(trip.origin, trip.destination, trip.mode, controller.signal);
+    const response = await submitRouteRequest(request, controller.signal);
     if (state.controller !== controller) return;
     state.busy = false;
     resultView.removeAttribute("aria-busy");
     resultView.inert = false;
     if (hadResult) void mapView.clearRoutes();
     nav.exitLine = null; // a new trip: the heatmap follows the map view again
-    state.result = { routes, trip, places, names: {}, selected: routes.options[0].key };
+    state.result = { response, request, places, names: {}, selected: "recommended" };
     const found = showResultView()!.textContent ?? "";
     // Focus stays on the form; screen readers hear how many routes came.
     setStatus(() => formStatus.append(h("p", { class: "visually-hidden" }, found)));
-    void mapView.showRoutes(routes, panelInset());
-    void mapView.selectRoute(state.result.selected);
+    void mapView.showRoutes(response, panelInset());
+    void mapView.selectRoute("recommended");
     nameRoutes(state.result);
     refreshForm();
-    // The routes are easier to read on a plain map: the heatmap goes off when they arrive, and its
-    // button brings it back (the surface is then requested for the route's area, Tabel 3.4).
-    if (state.heat.on) setHeat(false);
+    // Exposure surface is requested once the route is displayed (Tabel 3.4).
+    // Debounced, so it fires once after the map has finished fitting to the route.
+    if (!state.heat.userTurnedOff) setHeat(true, false);
+    else if (state.heat.on) scheduleSurface();
   } catch (err) {
     if (state.controller !== controller) return;
     state.busy = false;
@@ -806,6 +839,7 @@ function showHeatVeil(on: boolean): void {
 }
 
 heatToggle.addEventListener("click", () => {
+  state.heat.userTurnedOff = state.heat.on;
   setHeat(!state.heat.on);
   if (state.heat.on) legend.expand(true);
   showHeatVeil(state.heat.on && heatSurface.status === "loading");
@@ -836,7 +870,8 @@ function routeArea(line: RouteLine): BBox {
 }
 
 // ------------------------------------------------------------------ geolocate
-const insideStudyArea = (p: Point) => inStudyArea(p);
+const insideStudyArea = (p: Point) =>
+  p.lat >= STUDY_AREA.minLat && p.lat <= STUDY_AREA.maxLat && p.lon >= STUDY_AREA.minLon && p.lon <= STUDY_AREA.maxLon;
 
 /** "Lokasi saya" on the map: moves the camera to the user's position, leaving the form as it is. */
 async function showMyLocation(): Promise<void> {
@@ -934,8 +969,7 @@ const nav = {
   session: null as NavigationSession | null,
   source: null as PositionSource | null,
   view: null as NavView | null,
-  /** The option being navigated; a new route after leaving it is asked for with the same α. */
-  option: "cleanest" as RouteOptionKey,
+  role: "recommended" as RouteResult["role"],
   controller: null as AbortController | null,
   following: true,
   firstFix: true,
@@ -998,7 +1032,11 @@ async function positionSource(): Promise<PositionSource> {
   return new DevicePosition();
 }
 
-async function startNavigation(key: RouteOptionKey): Promise<void> {
+function navRoute(response: RouteResponse): RouteResult {
+  return nav.role === "comparison" && response.comparison ? response.comparison : response.recommended;
+}
+
+async function startNavigation(role: RouteResult["role"]): Promise<void> {
   const r = state.result;
   // Not while a new search is pending: its response would replace the trip under the session.
   if (!r || nav.session || state.busy) return;
@@ -1017,11 +1055,10 @@ async function startNavigation(key: RouteOptionKey): Promise<void> {
   // A clear map while navigating: the heatmap goes away (the button can still bring it back).
   nav.heatWasOn = state.heat.on;
   if (state.heat.on) setHeat(false);
-  const option = r.routes.options.find((o) => o.key === key);
-  if (!option) return;
-  nav.option = key;
-  const session = new NavigationSession(option.route, r.trip.destination, r.trip.mode);
-  mapView.setUserMode(r.trip.mode);
+  nav.role = role;
+  const route = navRoute(r.response);
+  const session = new NavigationSession(route, r.request.destination, r.request.mode);
+  mapView.setUserMode(r.request.mode);
   nav.session = session;
   nav.following = true;
   nav.firstFix = true;
@@ -1105,7 +1142,7 @@ function endNavigation(notice: Notice = null): void {
   clear(navViewEl);
   const title = showResultView(notice);
   if (state.result) {
-    void mapView.showRoutes(state.result.routes, panelInset());
+    void mapView.showRoutes(state.result.response, panelInset());
     void mapView.selectRoute(state.result.selected);
   }
   title?.focus({ preventScroll: true });
@@ -1176,11 +1213,9 @@ async function reroute(session: NavigationSession, from: Point): Promise<void> {
     "on_route",
   );
   try {
-    // The same option (α) as before, from here; the fastest is the response's comparison route.
-    const request = buildRouteRequest(from, r.trip.destination, r.trip.mode, nav.option);
-    const response = await submitRouteRequest(request, controller.signal);
+    const response = await submitRouteRequest({ ...r.request, origin: { lat: from.lat, lon: from.lon } }, controller.signal);
     if (nav.session !== session) return;
-    const route: RouteResult = routeFor(response, nav.option);
+    const route = navRoute(response);
     session.replaceRoute(route, Date.now());
     nav.source?.routeChanged?.();
     void mapView.showNavRoute(session.routeLine, session.progressM);
@@ -1278,7 +1313,7 @@ function renderNav(): void {
   if (!nav.session || !nav.view || !r) return;
   nav.view.render({
     snapshot: nav.session.snapshot,
-    destination: r.places.destination ?? fmtCoord(r.trip.destination),
+    destination: r.places.destination ?? fmtCoord(r.request.destination),
     message: nav.message?.view ?? null,
     following: nav.following,
   });
@@ -1471,6 +1506,7 @@ onLangChange(() => {
     "aria-label",
     state.heat.on ? tr("Sembunyikan heatmap paparan", "Hide exposure heatmap") : tr("Tampilkan heatmap paparan", "Show exposure heatmap"),
   );
+  updatePriority();
   refreshForm();
   statusRender && setStatus(statusRender);
   legend.relabel();

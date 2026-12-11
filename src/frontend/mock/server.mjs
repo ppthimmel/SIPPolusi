@@ -101,11 +101,8 @@ function buildRoutes(req, scenario) {
   const d = [req.destination.lon, req.destination.lat];
   const kinkLon = o[0] + (d[0] - o[0]) * 0.35;
   const fast = [o, [kinkLon, o[1]], [kinkLon, d[1]], d];
-  const beta = req.preference?.beta ?? 0.5;
   const midLat = o[1] + (d[1] - o[1]) * 0.6;
-  // The low-exposure route detours off the direct corridor, the further the more exposure counts
-  // (the Frontend asks for β = 1 and β = 0.5, so the two routes differ).
-  const swing = o[0] - (d[0] - o[0]) * 0.24 * beta;
+  const swing = o[0] - (d[0] - o[0]) * 0.12; // the low-exposure route detours off the direct corridor
   const low = [o, [swing, o[1]], [swing, midLat], [d[0], midLat], d];
 
   const speed = req.mode === "bike" ? 250 : 78; // m per minute
@@ -113,6 +110,7 @@ function buildRoutes(req, scenario) {
   const lowM = length(low);
   const fastMin = fastM / speed;
   const lowMin = lowM / speed;
+  const beta = req.preference?.beta ?? 0.5;
   const fastIdx = 1.9;
   const lowIdx = scenario === "higher" ? 2.3 : 1.9 - 0.9 * beta; // more "bersih" → lower index
   const fastExp = fastMin * fastIdx;
@@ -158,7 +156,7 @@ function buildRoutes(req, scenario) {
       fallback_reason: fb ? "model_timeout" : null,
       graph_version: "jakarta-20261005",
       model_version: { downscaling: "12", route_policy: fb ? "astar-baseline" : "4" },
-      estimation: { source: "hybrid", fallback_pollutants: [], pollutant_sources: { pm25: "idw_p1_all", no2: "idw_xgboost_residual" } },
+      estimation: { source: "hybrid", fallback_pollutants: [] },
       comparison: {
         delta_travel_time_min: rec.travel_time_min - fastMin,
         delta_exposure_pct: ((rec.exposure_index_min - fastExp) / fastExp) * 100,

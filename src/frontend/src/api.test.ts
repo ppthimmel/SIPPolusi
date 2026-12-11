@@ -8,9 +8,9 @@ import {
   submitRouteRequest,
   surfaceZoom,
 } from "./api";
-import { buildRouteRequest } from "./route-options";
+import { buildRouteRequest } from "./validation";
 
-const request = buildRouteRequest({ lat: -6.2088, lon: 106.8456 }, { lat: -6.225, lon: 106.8 }, "walk", "balanced");
+const request = buildRouteRequest({ lat: -6.2088, lon: 106.8456 }, { lat: -6.225, lon: 106.8 }, "walk", 0.5);
 
 function feature(role: string, over: Record<string, unknown> = {}, coords: unknown = [[106.8456, -6.2088], [106.8, -6.225]]) {
   return {
@@ -134,13 +134,7 @@ describe("parseRouteResponse (UT-FE-04)", () => {
     (body.metadata as Record<string, unknown>).estimation = { source: "idw", fallback_pollutants: ["no2", "pm25", "so2"] };
     expect(parseRouteResponse(body).metadata).toMatchObject({ estimationSource: "idw", downscalingFallback: ["pm25", "no2"] });
     delete (body.metadata as Record<string, unknown>).estimation;
-    expect(parseRouteResponse(body).metadata).toMatchObject({ estimationSource: null, downscalingFallback: [], pollutantSources: {} });
-    (body.metadata as Record<string, unknown>).estimation = {
-      source: "hybrid", fallback_pollutants: [], pollutant_sources: { pm25: "idw_p1_all", no2: "idw_xgboost_residual", so2: "x" },
-    };
-    expect(parseRouteResponse(body).metadata).toMatchObject({
-      estimationSource: "hybrid", pollutantSources: { pm25: "idw_p1_all", no2: "idw_xgboost_residual" },
-    });
+    expect(parseRouteResponse(body).metadata).toMatchObject({ estimationSource: null, downscalingFallback: [] });
   });
 
   it("accepts a single model_version string and a missing comparison route", () => {

@@ -69,7 +69,7 @@ describe("progress along the route", () => {
     expect(s.update(fix(0, 105, 2_000)).offRouteM).toBeLessThan(1);
   });
 
-  // 300 m out, putar balik, then 800 m back on the other carriageway, 15 m away (review of 015527e).
+  // 300 m out, putar balik, then 800 m back on the other carriageway, 15 m away (review of ddab651).
   const outAndBack = { coordinates: [at(0, 0), at(0, 300), at(15, 300), at(15, -500)], travelTimeMin: 15 };
   const outAndBackEnd = { lat: at(15, -500)[1], lon: at(15, -500)[0] };
 

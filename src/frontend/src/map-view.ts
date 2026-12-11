@@ -11,8 +11,8 @@ import {
 import { EXPOSURE_STOPS, NO_DATA_COLOR, layerRatio } from "./exposure";
 import { circle, splitAt, type RouteLine } from "./nav-geometry";
 import landmarks from "./landmarks.json";
-import { JAKARTA_BOUNDARY } from "./study-area";
-import type { BBox, ExposureSurface, HeatLayer, Mode, Point, RouteOptionKey, RouteOptions, SurfaceFeature } from "./types";
+import jakartaBoundary from "./jakarta-boundary.json";
+import type { BBox, ExposureSurface, HeatLayer, Mode, Point, RouteResponse, SurfaceFeature } from "./types";
 import { tr } from "./i18n";
 import { icon } from "./dom";
 
@@ -32,7 +32,7 @@ const SHAPE_SUFFIX = "-shape";
 /** The app's own layers, which are not basemap and never reach outside the study area. */
 const APP_LAYERS = new Set([
   "heat-skeleton", "heat-fill", "heat-line",
-  "route-casing", "route-alt", "route-selected", "route-nav-casing", "route-passed", "route-nav",
+  "route-casing", "route-comparison", "route-recommended", "route-nav-casing", "route-passed", "route-nav",
   "position-accuracy", "outside-fill", "outside-edge",
 ]);
 
@@ -209,24 +209,23 @@ export class MapView {
       type: "line",
       source: ROUTE_SOURCE,
       layout: { "line-join": "round", "line-cap": "round" },
-      filter: ["==", ["get", "role"], "option"],
-      paint: { "line-color": "#ffffff", "line-width": ["case", ["get", "selected"], 10, 8] },
+      filter: ["in", ["get", "role"], ["literal", ["recommended", "comparison"]]],
+      paint: { "line-color": "#ffffff", "line-width": ["case", ["==", ["get", "role"], "recommended"], 10, 8] },
     });
-    // The route options not chosen in the list, and the chosen one above them.
     addLayer({
-      id: "route-alt",
+      id: "route-comparison",
       type: "line",
       source: ROUTE_SOURCE,
-      filter: ["all", ["==", ["get", "role"], "option"], ["!", ["get", "selected"]]],
+      filter: ["==", ["get", "role"], "comparison"],
       layout: { "line-join": "round", "line-cap": "butt" },
       // Shape (dashed vs solid) separates the routes, not colour alone (PF-09, PNF-08).
-      paint: { "line-color": ROUTE_GRAY, "line-width": 4, "line-opacity": 0.75, "line-dasharray": [1.2, 1.4] },
+      paint: { "line-color": ROUTE_GRAY, "line-width": 4, "line-dasharray": [1.2, 1.4] },
     });
     addLayer({
-      id: "route-selected",
+      id: "route-recommended",
       type: "line",
       source: ROUTE_SOURCE,
-      filter: ["all", ["==", ["get", "role"], "option"], ["get", "selected"]],
+      filter: ["==", ["get", "role"], "recommended"],
       layout: { "line-join": "round", "line-cap": "round" },
       paint: { "line-color": ROUTE_GREEN, "line-width": 6 },
     });
@@ -269,11 +268,12 @@ export class MapView {
     this.addOutsideMask();
   }
 
-  /** Greys out everything outside the service area, Jakarta's administrative boundary
-   *  (jakarta-boundary.json, from geoBoundaries / OpenStreetMap; study-area.ts), while keeping the
-   *  map's shape there: the sea, rivers and lakes stay, but the roads, buildings, labels and place
-   *  icons go. Points are only accepted inside the same boundary, and the boundary itself is drawn
-   *  as a dashed line.
+  /** Greys out everything outside the service area, the STUDY_AREA rectangle that routing, the
+   *  Backend and input validation accept, while keeping the map's shape there: the sea, rivers and
+   *  lakes stay, but the roads, buildings, labels and place icons go. The heatmap is shown over the
+   *  same rectangle, so a route never crosses a place whose pollution data is hidden (review PR #119).
+   *  Jakarta's administrative border (jakarta-boundary.json, from geoBoundaries / OpenStreetMap) is
+   *  drawn on its own as a dashed line, for orientation only.
    *
    *  MapLibre cannot clip a layer to an area, so it is built in layers. Bottom to top: the basemap's
    *  land, roads and buildings; the heatmap cells; an opaque grey mask with the service area cut out; copies
@@ -283,11 +283,14 @@ export class MapView {
    *  place icons, inside the service area only. On a raster basemap there is nothing to copy: plain grey. */
   private addOutsideMask(): void {
     const m = this.map;
-    const service = JAKARTA_BOUNDARY;
+    const a = STUDY_AREA;
+    const service: GeoJSON.Polygon = {
+      type: "Polygon",
+      coordinates: [[[a.minLon, a.minLat], [a.maxLon, a.minLat], [a.maxLon, a.maxLat], [a.minLon, a.maxLat], [a.minLon, a.minLat]]],
+    };
     const world = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]];
-    // One polygon: the world with each part of Jakarta cut out. MapLibre reads a ring as a hole
-    // only when it winds the other way from the outer ring (clockwise here), so each is turned so.
-    const holes = service.coordinates.map(([outer]) => (ringArea(outer) > 0 ? [...outer].reverse() : outer));
+    // One polygon: the world with the service area cut out (the hole winds the other way).
+    const hole = [...service.coordinates[0]].reverse();
     const inside = ["within", service] as unknown as maplibregl.ExpressionSpecification;
     const restrict = (filter: unknown, keepAreas = false): maplibregl.FilterSpecification => {
       // `within` only answers for points and lines; area features (rare among labels) keep showing.
@@ -304,11 +307,11 @@ export class MapView {
 
     m.addSource(MASK_SOURCE, {
       type: "geojson",
-      data: { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [world, ...holes] } },
+      data: { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [world, hole] } },
     });
     m.addSource(BORDER_SOURCE, {
       type: "geojson",
-      data: { type: "Feature", properties: {}, geometry: service },
+      data: { type: "Feature", properties: {}, geometry: jakartaBoundary as GeoJSON.MultiPolygon },
     });
     m.addLayer({ id: "outside-fill", type: "fill", source: MASK_SOURCE, paint: { "fill-color": OUTSIDE_COLOR, "fill-opacity": 1 } }, before);
 
@@ -433,10 +436,15 @@ export class MapView {
 
   /** `inset` is the part of the map covered by the panel, so the fitted route
    *  ends up in the visible area (the bottom sheet on phones, the left panel on desktop). */
-  async showRoutes(routes: RouteOptions, inset: { bottom: number }): Promise<void> {
+  async showRoutes(response: RouteResponse, inset: { bottom: number }): Promise<void> {
     await this.ready;
-    this.routeOptions = routes.options.map((o) => ({ key: o.key, coordinates: o.route.coordinates }));
-    const features = this.optionFeatures();
+    const features: GeoJSON.Feature[] = [response.recommended, response.comparison]
+      .filter((r): r is NonNullable<typeof r> => r !== null)
+      .map((r) => ({
+        type: "Feature",
+        geometry: { type: "LineString", coordinates: r.coordinates },
+        properties: { role: r.role },
+      }));
     this.routeSource().setData({ type: "FeatureCollection", features });
 
     const bounds = new maplibregl.LngLatBounds();
@@ -452,31 +460,16 @@ export class MapView {
     });
   }
 
-  /** The route options on the map, and the one chosen in the list. */
-  private routeOptions: { key: RouteOptionKey; coordinates: [number, number][] }[] = [];
-  private selectedOption: RouteOptionKey | null = null;
-
-  /** The options as features, the selected one last so it is drawn on top. */
-  private optionFeatures(): GeoJSON.Feature[] {
-    return this.routeOptions
-      .map((o) => ({
-        type: "Feature" as const,
-        geometry: { type: "LineString" as const, coordinates: o.coordinates },
-        properties: { role: "option", key: o.key, selected: o.key === this.selectedOption },
-      }))
-      .sort((a, b) => Number(a.properties.selected) - Number(b.properties.selected));
-  }
-
-  /** Draws the route chosen in the list as the solid green line; the others stay as grey dashes. */
-  async selectRoute(key: RouteOptionKey): Promise<void> {
+  /** Emphasises the route chosen in the list; the other one stays visible but faded. */
+  async selectRoute(role: "recommended" | "comparison"): Promise<void> {
     await this.ready;
-    this.selectedOption = key;
-    if (this.routeOptions.length) this.routeSource().setData({ type: "FeatureCollection", features: this.optionFeatures() });
+    this.map.setPaintProperty("route-recommended", "line-opacity", role === "recommended" ? 1 : 0.4);
+    this.map.setPaintProperty("route-comparison", "line-opacity", role === "comparison" ? 1 : 0.4);
+    this.map.setPaintProperty("route-comparison", "line-width", role === "comparison" ? 6 : 4);
   }
 
   async clearRoutes(): Promise<void> {
     await this.ready;
-    this.routeOptions = [];
     this.routeSource().setData(emptyCollection());
   }
 
@@ -808,13 +801,6 @@ export function skeletonCells(area: BBox, drawn: ReadonlyArray<SurfaceFeature>):
     }
   }
   return cells;
-}
-
-/** Signed area of a [lon, lat] ring (shoelace): positive when it winds counter-clockwise. */
-function ringArea(ring: GeoJSON.Position[]): number {
-  let sum = 0;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) sum += (ring[j][0] - ring[i][0]) * (ring[j][1] + ring[i][1]);
-  return sum / 2;
 }
 
 /** A style filter as an expression. The basemap's style may still use the legacy filter syntax

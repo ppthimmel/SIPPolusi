@@ -62,9 +62,9 @@ button:disabled { cursor: not-allowed; }
 .icon { display: inline-flex; vertical-align: middle; flex: none; }
 
 /* ------------------------------------------------------------------ layout */
-.app { --panel-w: 408px; display: flex; height: 100dvh; width: 100%; overflow: hidden; }
+.app { display: flex; height: 100dvh; width: 100%; overflow: hidden; }
 .panel {
-  width: var(--panel-w); flex: none; display: flex; flex-direction: column; background: var(--surface); /* same white as the cards over the map */
+  width: 408px; flex: none; display: flex; flex-direction: column; background: var(--surface); /* same white as the cards over the map */
   border-right: 1px solid var(--line); box-shadow: 0 0 20px rgba(23, 33, 30, 0.12); z-index: 5; min-height: 0;
 }
 .map-wrap { position: relative; flex: 1; min-width: 0; }
@@ -109,9 +109,9 @@ button:disabled { cursor: not-allowed; }
 @media (min-width: 900px) {
   .app { position: relative; }
   .panel { position: relative; border-radius: 0 18px 18px 0; overflow: hidden; transition: margin-left var(--dur-slow) var(--ease-out); }
-  .app.panel-collapsed .panel { margin-left: calc(-1 * var(--panel-w)); }
+  .app.panel-collapsed .panel { margin-left: -408px; }
   .panel-toggle {
-    display: grid; place-items: center; position: absolute; z-index: 6; top: 50%; left: var(--panel-w);
+    display: grid; place-items: center; position: absolute; z-index: 6; top: 50%; left: 408px;
     width: 24px; height: 48px; padding: 0; margin-top: -24px;
     border: 1px solid var(--line); border-left: 0; border-radius: 0 8px 8px 0;
     background: var(--surface); color: var(--muted); box-shadow: 1px 1px 3px rgba(23, 33, 30, 0.12);
@@ -238,6 +238,49 @@ button:disabled { cursor: not-allowed; }
 .seg input:checked + span { background: var(--ink); border-color: var(--ink); color: #fff; }
 .seg input:focus-visible + span { outline: 3px solid #0f5fd1; outline-offset: 2px; }
 
+.priority { margin-top: 18px; }
+.priority-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.priority label { font-size: 14px; font-weight: 500; }
+.priority-head .mono { font-size: 12px; color: var(--subtle); }
+.priority input[type="range"] {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 40px; margin: 0; background: transparent;
+}
+.priority input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 2px;
+  background: linear-gradient(to right, var(--blue) var(--fill, 50%), var(--blue-soft) var(--fill, 50%));
+}
+.priority input[type="range"]::-moz-range-track {
+  height: 4px; border-radius: 2px;
+  background: linear-gradient(to right, var(--blue) var(--fill, 50%), var(--blue-soft) var(--fill, 50%));
+}
+/* The handle answers the pointer (Material-style): a soft halo on hover and keyboard focus, a
+   larger halo and a slightly bigger handle while held, and a short pop when the value crosses
+   into another zone (main.ts adds .zone-pop). */
+.priority input[type="range"] { --halo: 0px; --grow: 1; cursor: pointer; }
+.priority input[type="range"]:hover, .priority input[type="range"]:focus-visible { --halo: 8px; }
+.priority input[type="range"]:active { --halo: 11px; --grow: 1.15; cursor: grabbing; }
+.priority input[type="range"]:focus-visible { outline: none; }
+.priority input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%;
+  background: var(--blue); border: 0;
+  box-shadow: 0 0 0 var(--halo) rgba(43, 111, 47, 0.16), var(--elev-1);
+  transform: scale(var(--grow));
+  transition: box-shadow var(--dur) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.priority input[type="range"]::-moz-range-thumb {
+  width: 20px; height: 20px; border-radius: 50%; background: var(--blue); border: 0;
+  box-shadow: 0 0 0 var(--halo) rgba(43, 111, 47, 0.16), var(--elev-1);
+  transform: scale(var(--grow));
+  transition: box-shadow var(--dur) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.priority input[type="range"].zone-pop::-webkit-slider-thumb { animation: thumb-pop 0.32s var(--ease-out); }
+.priority input[type="range"].zone-pop::-moz-range-thumb { animation: thumb-pop 0.32s var(--ease-out); }
+@keyframes thumb-pop { 40% { transform: scale(1.35); } }
+/* The label of the zone the handle is in darkens; the others stay grey. */
+.priority-scale { display: flex; justify-content: space-between; font-size: 12px; color: var(--subtle); margin-top: -6px; }
+.priority-scale span { transition: color var(--dur) ease; }
+.priority-scale span.is-current { color: var(--ink); font-weight: 500; }
+
 .primary, .secondary {
   display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px;
   border-radius: 999px; font-weight: 500; font-size: 14px; letter-spacing: 0.01em; border: 1px solid transparent;
@@ -282,6 +325,7 @@ button:disabled { cursor: not-allowed; }
 .notice > .icon { color: var(--tone); margin-top: 1px; }
 .notice strong { display: block; font-size: 14px; font-weight: 500; line-height: 1.35; color: var(--ink); }
 .notice p { margin: 4px 0 0; line-height: 1.5; }
+.stale-note { margin: 12px 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
 .notice-warn { --tone: #9a6a00; }
 .notice-info { --tone: #3d5561; }
 .notice-error { --tone: var(--red); }
@@ -293,9 +337,16 @@ button:disabled { cursor: not-allowed; }
 .trip-line { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trip-sub { font-size: 12px; color: var(--subtle); }
 /* While the trip is searched again, the old routes stay but are dimmed. */
-#result-view[aria-busy="true"] .route-list { opacity: 0.45; pointer-events: none; }
+#result-view[aria-busy="true"] .route-list, #result-view[aria-busy="true"] .stale-note { opacity: 0.45; pointer-events: none; }
 .result-title { font-size: 20px; margin: 8px 0 4px; }
 
+/* White box; the numbers take the button green when the route cuts exposure, and stay grey
+   when it adds exposure or cannot be compared. */
+.delta-banner { display: flex; align-items: center; gap: 16px; padding: 6px 0; margin: 4px 0 8px; }
+.delta-good { color: var(--blue); }
+.delta-neutral { color: var(--muted); }
+.delta-banner .delta-big { font-size: 28px; font-weight: 500; line-height: 1; white-space: nowrap; letter-spacing: -0.01em; }
+.delta-text { font-size: 13px; line-height: 1.4; }
 
 /* Routes as a list, one row each (directions-panel style): mode icon, "via" line, time on the
    right with the distance under it. The selected row has a bar on the left and shows its
@@ -309,25 +360,18 @@ button:disabled { cursor: not-allowed; }
   display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; column-gap: 16px; align-items: start;
   /* Little space below: the row's "Mulai navigasi" button follows right under it. */
   width: 100%; padding: 16px 20px 0; border: 0; background: none; text-align: left; color: var(--ink);
+  transition: background 0.15s;
 }
+.route-pick:hover { background: rgba(23, 33, 30, 0.04); }
 .route-pick:focus-visible { outline-offset: -3px; }
 .route-mode { display: inline-flex; padding-top: 1px; color: var(--ink); }
-/* The option's name ("Paling bersih") in small grey over the street in large type; the via line
-   keeps its height while the street is looked up, so the row does not move when it arrives. */
-.route-main { display: grid; gap: 2px; min-width: 0; }
-.route-title { font-size: 12px; line-height: 1.5; color: var(--subtle); }
-/* The cleanest route's mark after its name, in the palette green. */
-.route-clean-icon { margin: -2px 0 0 4px; color: var(--green); }
-.route-via { min-height: 1.3em; font-size: 16px; line-height: 1.3; }
-/* Exposure and confidence under the select button, aligned with the name (results-view.ts). */
-.route-details { position: relative; margin-top: 4px; padding: 0 20px 8px 64px; cursor: pointer; }
+.route-main { display: grid; gap: 4px; min-width: 0; }
+.route-via { font-size: 16px; line-height: 1.3; }
+/* Exposure and confidence under the select button, aligned with the "via" line (results-view.ts). */
+.route-details { position: relative; margin-top: 2px; padding: 0 96px 8px 64px; cursor: pointer; }
+/* Flows as text, so "Rute tercepat · Paparan … ⓘ" wraps like a sentence; confidence on its own line. */
 .route-meta { display: block; font-size: 12px; line-height: 1.5; color: var(--subtle); }
-/* "Paparan 242,1 indeks·menit ▼ 0,3% ⓘ" on one line; on a narrow
-   panel it breaks only between its two parts. */
-.route-exposure > span { white-space: nowrap; }
-/* "▼ 0,3%": green when the route cuts exposure, grey when it adds some or is the same. */
-.route-delta { font-weight: 500; color: var(--muted); }
-.route-delta.is-lower { color: var(--blue); }
+.route-exposure { white-space: nowrap; }
 /* "ⓘ": a 24 px target (WCAG 2.5.8) around a small icon. */
 .info-tip {
   display: inline-grid; place-items: center; width: 24px; height: 24px; margin: -4px 0 -4px 2px; padding: 0; border: 0;
@@ -352,6 +396,9 @@ button:disabled { cursor: not-allowed; }
 /* Confidence on its own line under the exposure. */
 .route-confidence { display: block; }
 .route-time { display: grid; justify-items: end; gap: 2px; white-space: nowrap; }
+/* The time column is two lines tall; it may hang beside the exposure line below rather than push
+   it down, so "Paparan …" follows the "via" line directly (.route-details keeps clear of it). */
+.route-pick .route-time { margin-bottom: -22px; }
 .route-time strong { font-size: 16px; font-weight: 500; }
 .route-time span { font-size: 13px; color: var(--subtle); }
 .route-row.is-selected .route-time strong { color: var(--green); }
@@ -782,6 +829,10 @@ button:not(:disabled):not(.route-pick):not(.sheet-handle):active,
 @media (prefers-reduced-motion: reduce) {
   /* Looping hover animations would flicker under the global 1 ms rule: switch them off. */
   .seg:hover .i-walk, .seg:hover .i-walk *, .seg:hover .i-wheel, .seg:hover .i-rider, .pick-btn:hover .icon svg { animation: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .priority input[type="range"].zone-pop::-webkit-slider-thumb { animation: none; }
+  .priority input[type="range"].zone-pop::-moz-range-thumb { animation: none; }
 }
 
 /* Development only (position-sim.ts simPanel): a small card over the map while navigating, to

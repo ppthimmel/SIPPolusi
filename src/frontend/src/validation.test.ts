@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isTripValid, parseCoordinateText, validatePoint, validateTrip } from "./validation";
+import { buildRouteRequest, isTripValid, parseCoordinateText, preferenceFromSlider, validatePoint, validateTrip } from "./validation";
 
 const a = { lat: -6.2088, lon: 106.8456 };
 const b = { lat: -6.225, lon: 106.8 };
@@ -40,3 +40,35 @@ describe("validatePoint / validateTrip (UT-FE-01)", () => {
   });
 });
 
+describe("preferenceFromSlider (UT-FE-02)", () => {
+  it("keeps alpha + beta = 1 for every slider step", () => {
+    for (let i = 0; i <= 20; i++) {
+      const { alpha, beta } = preferenceFromSlider(i / 20);
+      expect(Math.abs(alpha + beta - 1)).toBeLessThan(1e-9);
+      expect(alpha).toBeGreaterThanOrEqual(0);
+      expect(beta).toBeLessThanOrEqual(1);
+    }
+  });
+  it("maps the slider ends and centre", () => {
+    expect(preferenceFromSlider(0)).toEqual({ alpha: 1, beta: 0 });
+    expect(preferenceFromSlider(0.5)).toEqual({ alpha: 0.5, beta: 0.5 });
+    expect(preferenceFromSlider(1)).toEqual({ alpha: 0, beta: 1 });
+  });
+  it("clamps out-of-range input", () => {
+    expect(preferenceFromSlider(-0.1)).toEqual({ alpha: 1, beta: 0 });
+    expect(preferenceFromSlider(1.2)).toEqual({ alpha: 0, beta: 1 });
+    expect(preferenceFromSlider(Number.NaN)).toEqual({ alpha: 0.5, beta: 0.5 });
+  });
+});
+
+describe("buildRouteRequest", () => {
+  it("matches the RouteRequest schema of IRouteQuery", () => {
+    expect(buildRouteRequest(a, b, "walk", 0.5)).toEqual({
+      origin: { lat: -6.2088, lon: 106.8456 },
+      destination: { lat: -6.225, lon: 106.8 },
+      mode: "walk",
+      pollutant: "pm25",
+      preference: { alpha: 0.5, beta: 0.5 },
+    });
+  });
+});

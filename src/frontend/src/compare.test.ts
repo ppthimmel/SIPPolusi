@@ -30,7 +30,6 @@ const meta: RouteMetadata = {
   downscalingVersion: null,
   estimationSource: null,
   downscalingFallback: [],
-      pollutantSources: {},
   routePolicyVersion: null,
   graphVersion: null,
   deltaTravelTimeMin: null,

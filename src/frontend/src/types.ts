@@ -71,9 +71,6 @@ export interface RouteMetadata {
   estimationSource: string | null;
   /** Pollutants estimated by the IDW fallback instead of the registered model. */
   downscalingFallback: Pollutant[];
-  /** metadata.estimation.pollutant_sources: each pollutant's method, e.g. pm25 "idw_p1_all" (ground-sensor
-   *  interpolation, the configured method) and no2 "idw_xgboost_residual" (downscaling model). */
-  pollutantSources: Partial<Record<Pollutant, string>>;
   routePolicyVersion: string | null;
   /** Version of the OSM road graph the route was computed on. */
   graphVersion: string | null;
@@ -86,31 +83,6 @@ export interface RouteResponse {
   recommended: RouteResult;
   /** null when the Backend returned only one route. */
   comparison: RouteResult | null;
-  exposureUnit: ExposureUnit;
-  metadata: RouteMetadata;
-}
-
-/** The three route options of a search, by the travel-time weight α they were computed with:
- *  "cleanest" α = 0 (exposure only), "balanced" α = 0.5, "fastest" α = 1 (travel time only). */
-export type RouteOptionKey = "cleanest" | "balanced" | "fastest";
-
-export interface RouteOption {
-  /** The option this row is named after and navigates as: the first one (in the order cleanest,
-   *  balanced, fastest) it answers, except that a merged row is never "balanced". */
-  key: RouteOptionKey;
-  /** Every option that gave this same route; duplicates are shown once. */
-  keys: RouteOptionKey[];
-  route: RouteResult;
-}
-
-/** What one search shows: its distinct routes in option order, and the fastest route the
- *  others are compared with. */
-export interface RouteOptions {
-  options: RouteOption[];
-  fastest: RouteResult;
-  /** Options that could not be computed (their request failed, or the Backend fell back to the
-   *  fastest route); the fastest route stands in for them. */
-  unavailable: RouteOptionKey[];
   exposureUnit: ExposureUnit;
   metadata: RouteMetadata;
 }

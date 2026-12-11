@@ -85,28 +85,8 @@ describe("estimationSourceLabel (TI-SE-10, D-07)", () => {
     expect(estimationSourceLabel("hybrid", ["no2"])).toMatch(/satelit.*NO2 memakai interpolasi dari sensor darat/);
     expect(estimationSourceLabel("stgnn", [])).not.toContain("interpolasi");
   });
-  it("describes each pollutant for the default pair (PM2.5 configured IDW, NO2 model)", () => {
-    const text = estimationSourceLabel("hybrid", [], { pm25: "idw_p1_all", no2: "idw_xgboost_residual" });
-    expect(text).toBe(
-      "PM2.5: interpolasi dari sensor darat SPKU (IDW); NO2: model downscaling spasial dari data satelit, meteorologi, dan sensor darat",
-    );
-    expect(text).not.toMatch(/PM2\.5:[^;]*satelit/);
-    expect(text).not.toContain("tidak tersedia"); // configured method, not a fallback
-  });
-  it("marks a per-pollutant fallback as unavailable model", () => {
-    expect(estimationSourceLabel("idw", ["no2"], { pm25: "idw_p1_all", no2: "idw" })).toContain(
-      "NO2: interpolasi dari sensor darat SPKU (IDW), karena modelnya tidak tersedia",
-    );
-  });
   it("stays neutral when the server does not say", () => {
     expect(estimationSourceLabel(null, [])).toBe("Estimasi spasial; sumbernya tidak dilaporkan server");
     expect(estimationSourceLabel("mixed", [])).toContain("Sebagian ruas");
-  });
-  it("labels a pollutant whose route edges mixed model and IDW explicitly", () => {
-    const text = estimationSourceLabel("hybrid", [], { pm25: "mixed_idw", no2: "mixed" });
-    expect(text).toBe(
-      "PM2.5: interpolasi dari sensor darat SPKU (IDW); " +
-        "NO2: sebagian ruas dari model downscaling spasial, sebagian dari interpolasi sensor darat SPKU (IDW)",
-    );
   });
 });

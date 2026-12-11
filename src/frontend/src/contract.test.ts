@@ -27,7 +27,6 @@ describe("contract with the Backend (TI-SE-08 responses)", () => {
       downscalingVersion: "idw-p2-k8",
       estimationSource: "idw",
       downscalingFallback: [],
-      pollutantSources: {},
       routePolicyVersion: "mock-1",
       graphVersion: "v1",
       dataStale: false,
