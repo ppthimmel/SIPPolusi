@@ -52,7 +52,8 @@ Menurut peneliti, kedua gelombang memakai antarmuka lama dengan slider preferens
 sebelum tiga opsi rute diperkenalkan. Riwayat GCP menunjukkan rollback frontend,
 sementara job data-worker tetap menggunakan konfigurasi PM2.5 `idw-p1-k0` dan NO2
 `production`, selaras dengan metode confidence berbasis galat yang lebih baru.
-Log job 13 Desember pukul 09.25 dan 13.24 UTC masing-masing mencatat 372.069 segmen:
+Log job pada 12 Desember pukul 12.25 UTC serta 13 Desember pukul 09.25 dan
+13.24 UTC masing-masing mencatat 372.069 segmen:
 371.919 berkategori sedang (0,4–<0,7), 150 rendah (<0,4), dan tidak ada yang tinggi.
 Ini bertentangan dengan laporan peneliti bahwa kondisi gelombang kedua seluruhnya
 rendah. Distribusi job bukan rekaman layar setiap sesi, sehingga kategori yang
