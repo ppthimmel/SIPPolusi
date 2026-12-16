@@ -49,12 +49,22 @@ tetap dijelaskan dalam laporan awal. Kondisi data aktual saat pengujian tidak
 disimpulkan hanya berdasarkan kesamaan versi.
 
 Menurut peneliti, kedua gelombang memakai antarmuka lama dengan slider preferensi
-sebelum tiga opsi rute diperkenalkan. Peneliti melaporkan kondisi confidence rendah
-pada gelombang kedua, tetapi nilai yang ditampilkan dan metode scoring yang aktif
-pada tiap sesi belum diverifikasi dari rekaman atau data deployment. Bukti confidence
-rendah di seluruh area pada gelombang pertama tidak dapat digeneralisasi ke gelombang
-kedua. Tugas ini tidak menguji kondisi fallback atau data tidak mutakhir; pemahaman
-kategori confidence lain juga belum dapat disimpulkan dari kondisi yang belum diverifikasi.
+sebelum tiga opsi rute diperkenalkan. Riwayat GCP menunjukkan rollback frontend,
+sementara job data-worker tetap menggunakan konfigurasi PM2.5 `idw-p1-k0` dan NO2
+`production`, selaras dengan metode confidence berbasis galat yang lebih baru.
+Log job 13 Desember pukul 09.25 dan 13.24 UTC masing-masing mencatat 372.069 segmen:
+371.919 berkategori sedang (0,4–<0,7), 150 rendah (<0,4), dan tidak ada yang tinggi.
+Ini bertentangan dengan laporan peneliti bahwa kondisi gelombang kedua seluruhnya
+rendah. Distribusi job bukan rekaman layar setiap sesi, sehingga kategori yang
+benar-benar dilihat tiap peserta belum dipastikan. Bukti kondisi seluruh area rendah
+pada gelombang pertama tidak dapat digeneralisasi ke gelombang kedua. Tugas ini tidak
+menguji kondisi fallback atau data tidak mutakhir.
+
+Pemeriksaan GCP dilakukan secara baca saja melalui `gcloud`: eksekusi
+`data-worker-9sp4d` pada 13 Desember memakai image dengan digest
+`sha256:76a047c3c609912e0a7afd338b5051255cb5e344a2af5debe9743342d0e48a80`;
+log `trigger_downscale_inference` mencatat jumlah dan sumber model di atas. Digest
+historis tersebut tidak lagi memiliki tag commit yang tersedia di Artifact Registry.
 
 ## Hasil tugas gabungan
 
