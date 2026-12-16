@@ -57,7 +57,10 @@ atau tinggi maupun kondisi fallback atau data tidak mutakhir.
 
 Status dan waktu berasal dari form assessor. Persentase tanpa bantuan menggunakan
 jumlah status yang tercatat per tugas. Waktu dalam detik mencakup peserta dengan dan
-tanpa bantuan; kuartil menggunakan metode inklusif Google Sheets.
+tanpa bantuan; kuartil menggunakan metode inklusif Google Sheets. Waktu dicatat
+dengan presisi berbeda oleh assessor; beberapa mencakup pecahan detik, misalnya
+42,13 dan 14,68 detik. Nilai desimal tetap digunakan dalam perhitungan kuartil
+dan IQR sebelum hasil pada tabel dibulatkan menjadi dua angka desimal.
 
 | ID | Skenario | Tanpa bantuan | Dengan bantuan | Tidak selesai | Median (detik) | Q1–Q3 (detik) | IQR |
 |---|---|---:|---:|---:|---:|---:|---:|
