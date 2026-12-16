@@ -314,7 +314,7 @@ Each research question has quantitative success criteria. They were set in the d
 
 \textit{Route models (RQ2):} The primary test set has 200 OD pairs of 0.5--3~km whose endpoints lie in spatial blocks unused in training, seven test time windows, and 11 values of $\alpha$, giving 2,200 scenarios. Exposure comes from hourly IDW fields. The research targets are a median exposure reduction of at least 4\% at $\alpha=0.5$ with at most 20\% added time, and preference fulfillment on at least 80\% of OD pairs. A pair is fulfilled when moving from $\alpha=1$ to $\alpha=0$ neither raises exposure nor lowers travel time. Identical routes satisfy this definition, so the share of pairs that actually shift route is reported beside it. The evaluation protocol was committed before the test split was first read for the fixed-preference set; the paired comparison reused those scenarios and is therefore exploratory. A second evaluation, with its protocol and inputs fixed in advance, compared the preference-conditioned policy with Dijkstra search on the same weighted cost. It used 50 OD pairs, three preferences ($\alpha\in\{0,0.5,1\}$), and one hourly field from the spatial models registered at that time (ST-GNN for \pmtf{} and LightGBM for \notwo{}). Both searches were timed on one thread, without model loading or network time.
 
-\textit{Users and load (RQ3):} Usability was tested with six moderated tasks. Three participants used the desktop layout and one the phone layout. The targets were that at least 80\% of participants finish the main task without help and that the mean System Usability Scale (SUS) score \cite{brooke1996} is at least 68. For the load test, cycling requests were sent to the production gateway at fixed rates, using 250 OD pairs and five values of $\alpha$. The targets were a 95th-percentile (p95) latency below 60~s and an error rate below 1\%, where errors are server errors and timeouts.
+\textit{Users and load (RQ3):} Usability was tested with six moderated tasks. Three participants used the desktop layout and one the phone layout. The targets were that at least 80\% of participants finish the main task without help and that the mean System Usability Scale (SUS) score \cite{brooke1996} is at least 68. For the load test, cycling requests were sent to the production gateway at fixed rates, using 250 OD pairs and five values of $\alpha$. The targets were a 95th-percentile (p95) latency below 60~s and an error rate below 1\%, where errors are server errors and timeouts. The design also set an uptime of at least 99.9\% over one month of synthetic probes.
 
 \section{Results}
 
@@ -468,7 +468,7 @@ Table~\ref{tab:load} shows the second run. At one request per second, the system
 
 \section{Discussion}
 
-\textit{Answers to the research questions.} Table~\ref{tab:rq} compares the results with the criteria set in advance. RQ1 is answered in part: open data beat interpolation for \notwo{}, which narrows G1, but not for \pmtf{}, and neither reached the \rsq{} target. RQ2 is answered negatively: routes followed preferences, but the median exposure saving was zero even for exact search, and learned policies did not improve on it. RQ3 is answered positively within the limits of a small study, which gives first evidence for G3.
+\textit{Answers to the research questions.} Table~\ref{tab:rq} compares the results with the criteria set in advance. RQ1 is answered in part: open data beat interpolation for \notwo{}, which narrows G1, but not for \pmtf{}, and neither reached the \rsq{} target. RQ2 is answered negatively: routes followed preferences, but the median exposure saving was zero even for exact search, and learned policies did not improve on it. RQ3 is answered positively within the limits of a small study, which gives first evidence for G3, although the uptime target was not measured.
 
 \begin{table}[!t]
 \caption{Research Questions Against Their Success Criteria}
@@ -489,10 +489,11 @@ Returned routes valid & 100\% for all methods & Met \\
 Preference fulfilled $\geq80\%$ & 88.5\% (conditioned), 54.5\% (fixed) & Met (cond.) \\
 Median exposure cut $\geq4\%$ at $\alpha=0.5$, added time $\leq20\%$ & 0.00\% for every method, exact search included & Not met \\
 \midrule
-\multicolumn{3}{@{}l}{\textit{RQ3: use by commuters and service quality (yes)}} \\
+\multicolumn{3}{@{}l}{\textit{RQ3: use by commuters and service quality (yes, uptime not measured)}} \\
 Main task unaided $\geq80\%$ & 4 of 4 participants & Met \\
 Mean SUS $\geq68$ & 90 & Met \\
 p95 $<60$~s, errors $<1\%$ at 1 request/s & 1.44~s, 0\% & Met \\
+Uptime $\geq99.9\%$ over one month & No monthly probe run & Not measured \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -509,7 +510,7 @@ p95 $<60$~s, errors $<1\%$ at 1 request/s & 1.44~s, 0\% & Met \\
 
 \section{Conclusion}
 
-SIPPolusi turns open data into traceable hourly exposure estimates and route options for Jakarta, and it was built to close three gaps in pollution-aware routing. For RQ1, the \notwo{} model cut the error at hidden stations by 20\%, but this gain depends on sensor geometry, and for \pmtf{} no trained model beat tuned interpolation. For RQ2, the preference-conditioned policy followed user preferences more often than the fixed-preference set, but no method lowered the median exposure, not even exact search, and scalarized A* now serves routes by default. For RQ3, four pedestrians found the interface easy to use, and the system handles one request per second well, although waiting times grow quickly beyond it. The main lesson for this line of research is that, in a city with sparse monitoring, the resolution of the pollution map limits cleaner routes more than the routing algorithm does.
+SIPPolusi turns open data into traceable hourly exposure estimates and route options for Jakarta, and it was built to close three gaps in pollution-aware routing. For RQ1, the \notwo{} model cut the error at hidden stations by 20\%, but this gain depends on sensor geometry, and for \pmtf{} no trained model beat tuned interpolation. For RQ2, the preference-conditioned policy followed user preferences more often than the fixed-preference set, but no method lowered the median exposure, not even exact search, and scalarized A* now serves routes by default. For RQ3, four pedestrians found the interface easy to use, and the system handles one request per second well, although waiting times grow quickly beyond it and its monthly uptime was not measured. The main lesson for this line of research is that, in a city with sparse monitoring, the resolution of the pollution map limits cleaner routes more than the routing algorithm does.
 
 Future work should first look for pollution estimates with real differences between streets, for example by calibrating low-cost sensors and adding traffic data. The trained downscaling models should also be tuned on ds-v0.4.0, since none of them was. Tuning may reduce their error further for \notwo{}. It is less likely to make them beat IDW for \pmtf{}, whose station offsets no input explained. For routing, MORL should be tested where exact search on a fixed sum does not apply, such as exposure that changes during the trip or a hard limit on extra travel time. The route evaluation should then be repeated with the deployed methods and data from more seasons. Route search should be sped up and tested under load for longer. The usability study should be repeated on the current interface with more people, including cyclists. The source code and experiment records are available at \url{https://github.com/ppthimmel/SIPPolusi}.
 
