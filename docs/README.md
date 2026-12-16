@@ -39,7 +39,7 @@ record a ticket's result on a given date. They are kept as history and are not u
 
 | Topic | Document |
 |---|---|
-| Usability testing and route comparison (#114) | [HASIL_USABILITY_TESTING.md](HASIL_USABILITY_TESTING.md), [EVALUASI_MODEL_RUTE_USABILITY.md](EVALUASI_MODEL_RUTE_USABILITY.md) |
+| Usability testing and route comparison (#114) | [HASIL_USABILITY_TESTING.md](HASIL_USABILITY_TESTING.md), [HASIL_USABILITY_TESTING_LANJUTAN.md](HASIL_USABILITY_TESTING_LANJUTAN.md), [EVALUASI_MODEL_RUTE_USABILITY.md](EVALUASI_MODEL_RUTE_USABILITY.md) |
 
 ## Frontend
 
