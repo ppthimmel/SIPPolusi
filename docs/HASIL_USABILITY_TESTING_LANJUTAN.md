@@ -34,16 +34,23 @@ ponsel. Ini berbeda dari protokol awal yang menetapkan tampilan ponsel sebagai
 antarmuka utama. Hasil gabungan terutama menggambarkan penggunaan desktop/laptop
 dan tidak cukup untuk membandingkan kinerja antarperangkat.
 
-Peneliti mengonfirmasi sistem untuk gelombang kedua di-rollback ke versi yang sama
-dengan gelombang pertama, dan URL serta skenario UTL-05 tetap sama. URL pengujian:
+Menurut peneliti, frontend gelombang kedua di-rollback ke keadaan source pada commit
+[`b8f6c88`](https://github.com/ppthimmel/SIPPolusi/commit/b8f6c882855e29f11cfe162309a3c53e444c9101),
+yang dipakai sebagai acuan frontend gelombang pertama pada 30 November. Commit ini
+merupakan penanda snapshot repository, bukan bukti revisi Cloud Run atau kesamaan
+backend, model, dan konfigurasi tiap sesi. URL dan skenario UTL-05 tetap sama. URL pengujian:
 [aplikasi dengan lokasi simulasi Monas](https://sippolusi.cloud.run/?lokasi=monas&simulasi=normal).
-Nomor revisi tiap sesi dan pencocokan waktu sesi terhadap riwayat deployment belum
+Menurut peneliti, URL tersebut adalah alamat custom untuk frontend; mekanisme pemetaan
+ke alamat layanan Cloud Run dalam snapshot belum diverifikasi. Kedua gelombang
+dimoderasi jarak jauh melalui Google Meet. Nomor revisi tiap sesi dan pencocokan waktu sesi terhadap riwayat deployment belum
 diverifikasi secara independen. Riwayat dan keterbatasan versi pada gelombang pertama
 tetap dijelaskan dalam laporan awal. Kondisi data aktual saat pengujian tidak
 disimpulkan hanya berdasarkan kesamaan versi.
 
-Pengujian UTL-05 pada gelombang kedua juga memperlihatkan kondisi confidence rendah
-yang sama menurut peneliti. Temuan ini tidak menguji pemahaman confidence sedang
+Menurut peneliti, kedua gelombang memakai antarmuka lama dengan slider preferensi
+sebelum tiga opsi rute diperkenalkan. Pengujian UTL-05 pada gelombang kedua juga
+memperlihatkan kondisi confidence rendah yang sama menurut peneliti, berdasarkan
+metode scoring lama. Temuan ini tidak menguji pemahaman confidence sedang
 atau tinggi maupun kondisi fallback atau data tidak mutakhir.
 
 ## Hasil tugas gabungan
@@ -81,6 +88,8 @@ Perbedaan ini tidak cukup untuk menyimpulkan pengaruh waktu pengujian atau peran
 Jumlah catatan kesalahan menghitung peserta dengan sel catatan terisi, bukan jumlah
 kejadian. Sel kosong atau '-' tidak membuktikan tidak ada kesalahan atau bantuan.
 
+Parameter lokasi pada URL mensimulasikan posisi pengguna dan tidak selalu menjadi
+titik asal rute. Titik asal pada sesi berikut tidak tercatat dengan jelas.
 Pada satu sesi UTL-02 gelombang kedua, assessor mengubah tujuan ke Monas **saat
 tugas berlangsung** karena rute yang semula dipilih tidak menghasilkan alternatif
 yang dapat dibandingkan. Menurut peneliti, ini merupakan adaptasi skenario agar
