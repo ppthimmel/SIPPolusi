@@ -12,6 +12,10 @@ perubahan sesudah 08.51 UTC tercatat di bagian "Setelah pembekuan" `CHANGELOG.md
 | [`../recovery-runbook.md`](../recovery-runbook.md) | urutan pemulihan, *rollback*, dan pemeriksaan pascapemulihan |
 | [`../../../CHANGELOG.md`](../../../CHANGELOG.md) | catatan perubahan final, isu operasional terbuka, dan perubahan setelah pembekuan |
 
+Alamat `https://sippolusi.cloud.run/` digunakan sebagai alamat custom frontend pada sesi
+usability testing menurut peneliti. Snapshot mencatat konfigurasi layanan Cloud Run,
+tetapi tidak memverifikasi mekanisme pemetaan alamat custom tersebut ke layanan.
+
 ## Snapshot dan pemeriksaan penyimpangan
 
 ```bash
