@@ -34,11 +34,12 @@ ponsel. Ini berbeda dari protokol awal yang menetapkan tampilan ponsel sebagai
 antarmuka utama. Hasil gabungan terutama menggambarkan penggunaan desktop/laptop
 dan tidak cukup untuk membandingkan kinerja antarperangkat.
 
-Menurut peneliti, frontend gelombang kedua di-rollback ke keadaan source pada commit
-[`b8f6c88`](https://github.com/ppthimmel/SIPPolusi/commit/b8f6c882855e29f11cfe162309a3c53e444c9101),
-yang dipakai sebagai acuan frontend gelombang pertama pada 30 November. Commit ini
-merupakan penanda snapshot repository, bukan bukti revisi Cloud Run atau kesamaan
-backend, model, dan konfigurasi tiap sesi. URL dan skenario UTL-05 tetap sama. URL pengujian:
+Commit deployment gelombang kedua [`338e32c`](https://github.com/ppthimmel/SIPPolusi/commit/338e32c6b022656844d862937e95e0f238af42da)
+mencatat frontend dari `e180d1c` (revisi `frontend-00014-xvj` pada gelombang
+pertama) dan komponen lain dari `fdea019`. Basis tersebut sudah mencakup perubahan
+confidence berbasis galat LOSO dan PM2.5 IDW p=1 dalam PR #123. Commit ini tidak
+membuktikan revisi Cloud Run, backend, model, atau konfigurasi aktual pada tiap sesi.
+Menurut peneliti, URL dan skenario UTL-05 tetap sama. URL pengujian:
 [aplikasi dengan lokasi simulasi Monas](https://sippolusi.cloud.run/?lokasi=monas&simulasi=normal).
 Menurut peneliti, URL tersebut adalah alamat custom untuk frontend; mekanisme pemetaan
 ke alamat layanan Cloud Run dalam snapshot belum diverifikasi. Kedua gelombang
@@ -48,10 +49,12 @@ tetap dijelaskan dalam laporan awal. Kondisi data aktual saat pengujian tidak
 disimpulkan hanya berdasarkan kesamaan versi.
 
 Menurut peneliti, kedua gelombang memakai antarmuka lama dengan slider preferensi
-sebelum tiga opsi rute diperkenalkan. Pengujian UTL-05 pada gelombang kedua juga
-memperlihatkan kondisi confidence rendah yang sama menurut peneliti, berdasarkan
-metode scoring lama. Temuan ini tidak menguji pemahaman confidence sedang
-atau tinggi maupun kondisi fallback atau data tidak mutakhir.
+sebelum tiga opsi rute diperkenalkan. Peneliti melaporkan kondisi confidence rendah
+pada gelombang kedua, tetapi nilai yang ditampilkan dan metode scoring yang aktif
+pada tiap sesi belum diverifikasi dari rekaman atau data deployment. Bukti confidence
+rendah di seluruh area pada gelombang pertama tidak dapat digeneralisasi ke gelombang
+kedua. Tugas ini tidak menguji kondisi fallback atau data tidak mutakhir; pemahaman
+kategori confidence lain juga belum dapat disimpulkan dari kondisi yang belum diverifikasi.
 
 ## Hasil tugas gabungan
 
