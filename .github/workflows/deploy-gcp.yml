@@ -61,7 +61,7 @@ jobs:
           - {name: data-worker, scope: data-worker, context: src/data_worker, file: src/data_worker/Dockerfile, target: ""}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
           workload_identity_provider: ${{ env.WIF_PROVIDER }}
           service_account: ${{ env.DEPLOYER }}
@@ -111,7 +111,7 @@ jobs:
             echo "current=false" >> "$GITHUB_OUTPUT"
             echo "::notice::$GITHUB_SHA is no longer the head of dev ($head); deploy skipped."
           fi
-      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         if: steps.head.outputs.current == 'true'
         with:
           workload_identity_provider: ${{ env.WIF_PROVIDER }}
